@@ -7,6 +7,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
+import com.palantir.conjure.java.lib.internal.UnknownUnionSubType;
 import com.palantir.logsafe.Preconditions;
 import com.palantir.logsafe.Safe;
 import com.palantir.logsafe.SafeArg;
@@ -39,6 +40,7 @@ public abstract sealed class EmptyUnion permits EmptyUnion.Unknown {
 
     public abstract <T> T accept(Visitor<T> visitor);
 
+    @UnknownUnionSubType
     public static final class Unknown extends EmptyUnion {
         private final String type;
 

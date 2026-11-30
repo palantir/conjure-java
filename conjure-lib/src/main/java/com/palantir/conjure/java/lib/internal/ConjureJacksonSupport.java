@@ -467,6 +467,9 @@ public final class ConjureJacksonSupport {
                 throws IOException {
             Class<? extends T> variantType = variants.get(type);
             if (variantType == null) {
+                if (UnknownUnionVariants.shouldReject(context)) {
+                    return context.reportInputMismatch(unionClass, "Unknown Conjure union variant");
+                }
                 return unknownFactory.apply(type, deserializeUnknown(parser, context));
             }
             JsonDeserializer<? extends T> deserializer = variantDeserializers.get(type);

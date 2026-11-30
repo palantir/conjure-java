@@ -23,7 +23,9 @@ import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectReader;
 import com.fasterxml.jackson.databind.ObjectWriter;
+import com.palantir.conjure.java.lib.internal.UnknownUnionVariants;
 import com.palantir.conjure.java.serialization.ObjectMappers;
+import com.palantir.conjure.java.undertow.lib.Endpoint;
 import com.palantir.conjure.java.undertow.lib.TypeMarker;
 import com.palantir.logsafe.Preconditions;
 import com.palantir.logsafe.SafeArg;
@@ -35,6 +37,7 @@ import java.io.IOException;
 //              https://github.com/spring-projects/spring-framework/commit/31e0e537500c0763a36d3af2570d5c253a374690
 //              and https://groups.google.com/forum/#!topic/jackson-user/m_prSo8d_Pw
 public final class Encodings {
+    private static final String REJECT_UNKNOWN_UNION_VARIANTS_TAG = "server-reject-unknown-union-variants";
 
     private Encodings() {}
 
@@ -78,7 +81,19 @@ public final class Encodings {
 
         @Override
         public final <T> Deserializer<T> deserializer(TypeMarker<T> type) {
-            ObjectReader reader = mapper.readerFor(mapper.constructType(type.getType()));
+            return deserializer(type, false);
+        }
+
+        @Override
+        public final <T> Deserializer<T> deserializer(TypeMarker<T> type, Endpoint endpoint) {
+            return deserializer(type, endpoint.tags().contains(REJECT_UNKNOWN_UNION_VARIANTS_TAG));
+        }
+
+        private <T> Deserializer<T> deserializer(TypeMarker<T> type, boolean rejectUnknownUnionVariants) {
+            ObjectReader defaultReader = mapper.readerFor(mapper.constructType(type.getType()));
+            ObjectReader reader = rejectUnknownUnionVariants
+                    ? UnknownUnionVariants.rejectingUnknownVariants(defaultReader)
+                    : defaultReader;
             return input -> {
                 try {
                     T value = reader.readValue(input);
@@ -157,7 +172,8 @@ public final class Encodings {
 
     private static ObjectMapper configure(ObjectMapper mapper) {
         // See documentation on Encoding.Serializer#serialize: Implementations must not close the stream.
-        return mapper.disable(JsonGenerator.Feature.AUTO_CLOSE_TARGET)
+        return mapper.registerModule(UnknownUnionVariants.jacksonModule())
+                .disable(JsonGenerator.Feature.AUTO_CLOSE_TARGET)
                 // Avoid flushing, allowing us to set content-length if the length is below the buffer size.
                 .disable(JsonGenerator.Feature.FLUSH_PASSED_TO_STREAM);
     }
