@@ -67,6 +67,9 @@ The recommended way to use conjure-java is via a build tool like [gradle-conjure
 * `server-request-context`: Opt into an additional [RequestContext](conjure-undertow-lib/src/main/java/com/palantir/conjure/java/undertow/lib/RequestContext.java) parameter in conjure-undertow interfaces, which allows request metadata to be read, and additional arguments to be associated with the request log.
 * `server-async`: Opt into [asynchronous request processing](#asynchronous-request-processing) in conjure-undertow. The generated interface returns a `ListenableFuture` of the defined return type, allowing processing to occur in the background without blocking the request thread.
 * `deprecated-for-removal`: For endpoint definitions that [are marked deprecated](https://github.com/palantir/conjure/blob/master/docs/spec/conjure_definitions.md#endpointdefinition), indicates that the endpoint will be removed in a future release. This has the effect of Java code being generated with an `@Deprecated(forRemoval = true)` annotation on the endpoint method in the Dialogue service interface.
+* `server-reject-unknown-union-variants`: Rejects unknown Conjure union variants in Undertow JSON, CBOR, and Smile
+  request bodies, including nested unions, with `Conjure:UnprocessableEntity`. Regenerate referenced union types with
+  a generator version supporting this tag to enable validation throughout the request body.
 
 #### Endpoint Argument Tags
 

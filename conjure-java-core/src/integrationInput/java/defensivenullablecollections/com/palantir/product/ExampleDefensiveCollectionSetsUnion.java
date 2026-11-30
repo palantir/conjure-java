@@ -13,6 +13,7 @@ import com.fasterxml.jackson.annotation.JsonValue;
 import com.fasterxml.jackson.annotation.Nulls;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.palantir.conjure.java.lib.internal.ConjureCollections;
+import com.palantir.conjure.java.lib.internal.UnknownUnionSubType;
 import com.palantir.logsafe.Preconditions;
 import com.palantir.logsafe.Safe;
 import com.palantir.logsafe.SafeArg;
@@ -212,6 +213,7 @@ public final class ExampleDefensiveCollectionSetsUnion {
         }
     }
 
+    @UnknownUnionSubType
     private static final class UnknownWrapper implements Base {
         private final String type;
 

@@ -10,6 +10,7 @@ import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.fasterxml.jackson.annotation.JsonTypeName;
 import com.fasterxml.jackson.annotation.Nulls;
+import com.palantir.conjure.java.lib.internal.UnknownUnionSubType;
 import com.palantir.logsafe.Preconditions;
 import com.palantir.logsafe.Safe;
 import com.palantir.logsafe.SafeArg;
@@ -330,6 +331,7 @@ public abstract sealed class UnionExample
         }
     }
 
+    @UnknownUnionSubType
     public static final class Unknown extends UnionExample {
         private final String type;
 
