@@ -58,17 +58,6 @@ public class ConjureHandlerBuilderTest {
     }
 
     @Test
-    public void addOverlappingCompositeEndpoints() {
-        ConjureHandler.Builder builder = ConjureHandler.builder()
-                .services(EndpointService.of(
-                        buildEndpoint(Methods.GET, "/foo/{id}", "serviceName", "bar"),
-                        buildEndpoint(Methods.GET, "/foo/{id}.{format}", "serviceName", "baz")));
-        assertThatThrownBy(builder::build)
-                .isInstanceOf(SafeIllegalArgumentException.class)
-                .hasMessageContaining("The same route is declared by multiple UndertowServices");
-    }
-
-    @Test
     public void testAddEndpoint_options() {
         assertThatCode(() -> ConjureHandler.builder()
                         .services(EndpointService.of(Endpoint.builder()

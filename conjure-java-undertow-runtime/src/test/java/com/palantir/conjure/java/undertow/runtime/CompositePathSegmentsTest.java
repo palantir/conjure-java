@@ -57,13 +57,11 @@ public final class CompositePathSegmentsTest {
                                     exchange.getResponseSender().send(params.get("y") + "|" + params.get("format"));
                                 })
                                 .build()))
-                        .services(EndpointService.of(Endpoint.builder()
-                                .method(Methods.GET)
-                                .template("/stress/{a}-{b}-{c}.json")
-                                .serviceName("StressService")
-                                .name("stress")
-                                .handler(ResponseCodeHandler.HANDLE_200)
-                                .build()))
+                        .services(EndpointService.of(
+                                endpoint("/stress/{a}-{b}-{c}.json", 200),
+                                endpoint("/files/{id}.png", 201),
+                                endpoint("/files/{id}.json", 202),
+                                endpoint("/files/{id}", 203)))
                         .build())
                 .build();
         server.start();
@@ -99,7 +97,24 @@ public final class CompositePathSegmentsTest {
                 .isEqualTo(200);
     }
 
+    @Test
+    public void dispatchesRoutesThatDifferOnlyInLiterals() throws IOException {
+        assertThat(execute("/files/a.png").getResponseCode()).isEqualTo(201);
+        assertThat(execute("/files/a.json").getResponseCode()).isEqualTo(202);
+        assertThat(execute("/files/a.txt").getResponseCode()).isEqualTo(203);
+    }
+
     private HttpURLConnection execute(String path) throws IOException {
         return (HttpURLConnection) new URL("http://localhost:" + port + path).openConnection();
+    }
+
+    private static Endpoint endpoint(String template, int code) {
+        return Endpoint.builder()
+                .method(Methods.GET)
+                .template(template)
+                .serviceName("TestService")
+                .name(template)
+                .handler(new ResponseCodeHandler(code))
+                .build();
     }
 }
