@@ -117,6 +117,9 @@ public interface DefaultDecoderService {
             @Handle.PathParam FromStringFactory fromStringFactory,
             @Handle.PathParam CreateFactory createFactory);
 
+    @Handle(method = HttpMethod.GET, path = "/compositePathParam/{id}.{format}")
+    String compositePathParam(@Handle.PathParam String id, @Handle.PathParam String format);
+
     enum StringCollectionDecoder implements CollectionParamDecoder<String> {
         INSTANCE;
 

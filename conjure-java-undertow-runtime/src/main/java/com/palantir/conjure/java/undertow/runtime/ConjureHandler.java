@@ -198,6 +198,7 @@ public final class ConjureHandler implements HttpHandler {
             ImmutableList<Endpoint> serviceEndpoints = services.stream()
                     .flatMap(service -> service.endpoints(runtime).stream())
                     .map(Builder::checkEndpoint)
+                    .map(endpoint -> CompositePathSegments.route(endpoint, fallback))
                     .collect(ImmutableList.toImmutableList());
             ImmutableList<Endpoint> allEndpoints = ImmutableList.<Endpoint>builder()
                     .addAll(endpoints)
