@@ -18,7 +18,7 @@ package com.palantir.conjure.java.undertow.runtime;
 
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSet;
-import com.google.common.collect.ImmutableSetMultimap;
+import com.google.common.collect.Multimaps;
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import com.palantir.conjure.java.undertow.lib.Endpoint;
 import com.palantir.conjure.java.undertow.lib.UndertowRuntime;
@@ -83,16 +83,18 @@ public final class ConjureHandler implements HttpHandler {
     }
 
     private static void registerOptionsEndpoints(CompositePathSegments routes, List<Endpoint> endpoints) {
-        endpoints.stream()
-                .collect(ImmutableSetMultimap.toImmutableSetMultimap(
-                        endpoint -> normalizeTemplate(endpoint.template()), Endpoint::method))
+        Multimaps.index(endpoints, endpoint -> normalizeTemplate(endpoint.template()))
                 .asMap()
-                .forEach((normalizedPath, methods) -> {
+                .values()
+                .forEach(group -> {
+                    ImmutableSet<HttpString> methods =
+                            group.stream().map(Endpoint::method).collect(ImmutableSet.toImmutableSet());
                     if (!methods.contains(Methods.OPTIONS)) {
+                        // Register a real template from the group so each parameter keeps a distinct name
                         routes.add(
                                 Methods.OPTIONS,
-                                normalizedPath,
-                                new WebSecurityHandler(new OptionsHandler(ImmutableSet.copyOf(methods))));
+                                group.iterator().next().template(),
+                                new WebSecurityHandler(new OptionsHandler(methods)));
                     }
                 });
     }

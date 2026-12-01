@@ -64,7 +64,8 @@ public final class CompositePathSegmentsTest {
                                 endpoint("/stress/{a}-{b}-{c}.json", 200),
                                 endpoint("/files/{id}.png", 201),
                                 endpoint("/files/{id}.json", 202),
-                                endpoint("/files/{id}", 203)))
+                                endpoint("/files/{id}", 203),
+                                endpoint("/mid/{a}.json/{b}", 200)))
                         .build())
                 .build();
         server.start();
@@ -117,6 +118,13 @@ public final class CompositePathSegmentsTest {
         assertThat(execute("/files/a.png").getResponseCode()).isEqualTo(201);
         assertThat(execute("/files/a.json").getResponseCode()).isEqualTo(202);
         assertThat(execute("/files/a.txt").getResponseCode()).isEqualTo(203);
+    }
+
+    @Test
+    public void answersOptionsForCompositeSegmentFollowedByParameter() throws IOException {
+        HttpURLConnection connection = execute("/mid/a.json/b");
+        connection.setRequestMethod("OPTIONS");
+        assertThat(connection.getResponseCode()).isEqualTo(204);
     }
 
     private HttpURLConnection execute(String path) throws IOException {
