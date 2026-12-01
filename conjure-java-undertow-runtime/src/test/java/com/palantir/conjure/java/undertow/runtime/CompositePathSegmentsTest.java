@@ -21,6 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.google.common.collect.Iterables;
 import com.palantir.conjure.java.undertow.lib.Endpoint;
 import io.undertow.Undertow;
+import io.undertow.server.handlers.ResponseCodeHandler;
 import io.undertow.util.Methods;
 import io.undertow.util.PathTemplateMatch;
 import java.io.IOException;
@@ -32,6 +33,7 @@ import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 public final class CompositePathSegmentsTest {
 
@@ -54,6 +56,13 @@ public final class CompositePathSegmentsTest {
                                             .getParameters();
                                     exchange.getResponseSender().send(params.get("y") + "|" + params.get("format"));
                                 })
+                                .build()))
+                        .services(EndpointService.of(Endpoint.builder()
+                                .method(Methods.GET)
+                                .template("/stress/{a}-{b}-{c}.json")
+                                .serviceName("StressService")
+                                .name("stress")
+                                .handler(ResponseCodeHandler.HANDLE_200)
                                 .build()))
                         .build())
                 .build();
@@ -79,6 +88,15 @@ public final class CompositePathSegmentsTest {
     @Test
     public void unmatchedCompositeSegmentIsNotFound() throws IOException {
         assertThat(execute("/tiles/5").getResponseCode()).isEqualTo(404);
+    }
+
+    @Test
+    @Timeout(5)
+    public void longUnmatchedCompositeSegmentIsNotFoundQuickly() throws IOException {
+        assertThat(execute("/stress/" + "-".repeat(10_000) + ".jso").getResponseCode())
+                .isEqualTo(404);
+        assertThat(execute("/stress/" + "-".repeat(10_000) + "x.json").getResponseCode())
+                .isEqualTo(200);
     }
 
     private HttpURLConnection execute(String path) throws IOException {

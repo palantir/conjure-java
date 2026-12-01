@@ -20,12 +20,10 @@ import com.palantir.conjure.java.undertow.lib.Endpoint;
 import io.undertow.server.HttpHandler;
 import io.undertow.util.PathTemplateMatch;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
+import javax.annotation.Nullable;
 
 /** Supports path segments that mix literals and parameters, e.g. {@code {id}.{format}}, which Undertow can't route. */
 final class CompositePathSegments {
@@ -44,11 +42,7 @@ final class CompositePathSegments {
             if (variables.isEmpty() || segments[i].equals("{" + variables.get(0) + "}")) {
                 continue;
             }
-            // Literal parts are quoted and each parameter captures one group
-            String regex = Arrays.stream(VARIABLE.split(segments[i], -1))
-                    .map(Pattern::quote)
-                    .collect(Collectors.joining("(.+)"));
-            composites.add(new Composite(Pattern.compile(regex), variables));
+            composites.add(new Composite(List.of(VARIABLE.split(segments[i], -1)), variables));
             segments[i] = "{" + variables.get(0) + "}";
         }
         if (composites.isEmpty()) {
@@ -61,16 +55,15 @@ final class CompositePathSegments {
                     Map<String, String> params = exchange.getAttachment(PathTemplateMatch.ATTACHMENT_KEY)
                             .getParameters();
                     for (Composite composite : composites) {
-                        Matcher matcher = composite
-                                .pattern()
-                                .matcher(params.get(composite.variables().get(0)));
-                        if (!matcher.matches()) {
+                        String[] values =
+                                composite.split(params.get(composite.variables().get(0)));
+                        if (values == null) {
                             // Treat a value that doesn't fit the segment as an unmatched route
                             fallback.handleRequest(exchange);
                             return;
                         }
-                        for (int i = 0; i < composite.variables().size(); i++) {
-                            params.put(composite.variables().get(i), matcher.group(i + 1));
+                        for (int i = 0; i < values.length; i++) {
+                            params.put(composite.variables().get(i), values[i]);
                         }
                     }
                     endpoint.handler().handleRequest(exchange);
@@ -78,7 +71,36 @@ final class CompositePathSegments {
                 .build();
     }
 
-    private record Composite(Pattern pattern, List<String> variables) {}
+    /** The literals around and between a segment's variables, e.g. {@code ["", ".", ""]} for {@code {id}.{format}}. */
+    private record Composite(List<String> literals, List<String> variables) {
+
+        /** Splits a value into non-empty variable values, binding each literal to its last occurrence. */
+        @Nullable
+        String[] split(String value) {
+            String prefix = literals.get(0);
+            String suffix = literals.get(literals.size() - 1);
+            if (!value.startsWith(prefix) || !value.endsWith(suffix)) {
+                return null;
+            }
+            String[] values = new String[variables.size()];
+            int end = value.length() - suffix.length();
+            // Scan right to left so matching is linear, unlike a backtracking regex
+            for (int i = variables.size() - 1; i > 0; i--) {
+                String literal = literals.get(i);
+                int start = value.lastIndexOf(literal, end - literal.length() - 1);
+                if (start <= prefix.length()) {
+                    return null;
+                }
+                values[i] = value.substring(start + literal.length(), end);
+                end = start;
+            }
+            if (end <= prefix.length()) {
+                return null;
+            }
+            values[0] = value.substring(prefix.length(), end);
+            return values;
+        }
+    }
 
     private CompositePathSegments() {}
 }
