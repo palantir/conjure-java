@@ -19,10 +19,14 @@ package com.palantir.conjure.java.undertow.runtime;
 import com.google.common.collect.ListMultimap;
 import com.google.common.collect.MultimapBuilder;
 import com.google.common.collect.Multimaps;
+import com.google.common.escape.Escaper;
+import com.google.common.net.UrlEscapers;
+import io.undertow.UndertowOptions;
 import io.undertow.server.HttpHandler;
 import io.undertow.server.RoutingHandler;
 import io.undertow.util.HttpString;
 import io.undertow.util.PathTemplateMatch;
+import io.undertow.util.URLUtils;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -35,6 +39,7 @@ import javax.annotation.Nullable;
 final class CompositePathSegments {
 
     private static final Pattern VARIABLE = Pattern.compile("\\{([^{}]+)}");
+    private static final Escaper PATH_SEGMENT = UrlEscapers.urlPathSegmentEscaper();
 
     // Routes that Undertow sees as the same route, keyed by method and template without parameter names
     private final ListMultimap<String, Route> routes =
@@ -57,8 +62,15 @@ final class CompositePathSegments {
             routingHandler.add(first.method(), first.routingTemplate(), exchange -> {
                 Map<String, String> params =
                         exchange.getAttachment(PathTemplateMatch.ATTACHMENT_KEY).getParameters();
+                // With DECODE_URL disabled, values are still encoded here and decoded later by URLDecodingHandler
+                boolean encoded = !exchange.getConnection().getUndertowOptions().get(UndertowOptions.DECODE_URL, true);
+                List<String> captured = first.segments().stream()
+                        .map(segment -> params.get(segment.variables().get(0)))
+                        .map(value ->
+                                encoded ? URLUtils.decode(value, "UTF-8", true, false, new StringBuilder()) : value)
+                        .toList();
                 for (Route route : group) {
-                    if (route.apply(params, first)) {
+                    if (route.apply(params, captured, encoded)) {
                         route.handler().handleRequest(exchange);
                         return;
                     }
@@ -96,19 +108,19 @@ final class CompositePathSegments {
                     .sum();
         }
 
-        /** Splits the values Undertow captured for {@code routed} into this route's parameters, if they fit. */
-        boolean apply(Map<String, String> params, Route routed) {
+        /** Splits the decoded values Undertow captured into this route's parameters, if they fit. */
+        boolean apply(Map<String, String> params, List<String> captured, boolean encoded) {
             // Collect first so a route that doesn't fit leaves the captured values intact for the next one
             Map<String, String> values = new HashMap<>();
             for (int i = 0; i < segments.size(); i++) {
                 Composite segment = segments.get(i);
-                String[] split = segment.split(
-                        params.get(routed.segments().get(i).variables().get(0)));
+                String[] split = segment.split(captured.get(i));
                 if (split == null) {
                     return false;
                 }
                 for (int j = 0; j < split.length; j++) {
-                    values.put(segment.variables().get(j), split[j]);
+                    // Match on decoded text, but re-encode so URLDecodingHandler decodes each value exactly once
+                    values.put(segment.variables().get(j), encoded ? PATH_SEGMENT.escape(split[j]) : split[j]);
                 }
             }
             params.putAll(values);

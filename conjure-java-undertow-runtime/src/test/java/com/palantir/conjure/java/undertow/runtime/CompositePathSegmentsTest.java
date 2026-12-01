@@ -21,6 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.google.common.collect.Iterables;
 import com.palantir.conjure.java.undertow.lib.Endpoint;
 import io.undertow.Undertow;
+import io.undertow.UndertowOptions;
 import io.undertow.server.handlers.ResponseCodeHandler;
 import io.undertow.util.Methods;
 import io.undertow.util.PathTemplateMatch;
@@ -44,6 +45,8 @@ public final class CompositePathSegmentsTest {
     public void before() {
         server = Undertow.builder()
                 .addHttpListener(0, "localhost")
+                // As configured by servers that allow encoded slashes in parameters
+                .setServerOption(UndertowOptions.DECODE_URL, false)
                 .setHandler(ConjureHandler.builder()
                         .services(EndpointService.of(Endpoint.builder()
                                 .method(Methods.GET)
@@ -87,6 +90,12 @@ public final class CompositePathSegmentsTest {
     public void splitsEmptyValues() throws IOException {
         assertThat(body("/tiles/.png")).isEqualTo("|png");
         assertThat(body("/tiles/a.")).isEqualTo("a|");
+    }
+
+    @Test
+    public void matchesDecodedValues() throws IOException {
+        // An encoded literal (%2E), slash and non-ASCII character, each decoded exactly once
+        assertThat(body("/tiles/%C3%A9%2Fx%2Epng")).isEqualTo("é/x|png");
     }
 
     @Test
