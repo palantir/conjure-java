@@ -84,6 +84,12 @@ public final class CompositePathSegmentsTest {
     }
 
     @Test
+    public void splitsEmptyValues() throws IOException {
+        assertThat(body("/tiles/.png")).isEqualTo("|png");
+        assertThat(body("/tiles/a.")).isEqualTo("a|");
+    }
+
+    @Test
     public void unmatchedCompositeSegmentIsNotFound() throws IOException {
         assertThat(execute("/tiles/5").getResponseCode()).isEqualTo(404);
     }
@@ -106,6 +112,10 @@ public final class CompositePathSegmentsTest {
 
     private HttpURLConnection execute(String path) throws IOException {
         return (HttpURLConnection) new URL("http://localhost:" + port + path).openConnection();
+    }
+
+    private String body(String path) throws IOException {
+        return new String(execute(path).getInputStream().readAllBytes(), StandardCharsets.UTF_8);
     }
 
     private static Endpoint endpoint(String template, int code) {

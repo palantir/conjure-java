@@ -119,28 +119,25 @@ final class CompositePathSegments {
     /** The literals around and between a segment's variables, e.g. {@code ["", ".", ""]} for {@code {id}.{format}}. */
     private record Composite(List<String> literals, List<String> variables) {
 
-        /** Splits a value into non-empty variable values, binding each literal to its last occurrence. */
+        /** Splits a value into variable values (which may be empty), binding each literal to its last occurrence. */
         @Nullable
         String[] split(String value) {
             String prefix = literals.get(0);
             String suffix = literals.get(literals.size() - 1);
-            if (!value.startsWith(prefix) || !value.endsWith(suffix)) {
+            int end = value.length() - suffix.length();
+            if (end < prefix.length() || !value.startsWith(prefix) || !value.endsWith(suffix)) {
                 return null;
             }
             String[] values = new String[variables.size()];
-            int end = value.length() - suffix.length();
             // Scan right to left so matching is linear, unlike a backtracking regex
             for (int i = variables.size() - 1; i > 0; i--) {
                 String literal = literals.get(i);
-                int start = value.lastIndexOf(literal, end - literal.length() - 1);
-                if (start <= prefix.length()) {
+                int start = value.lastIndexOf(literal, end - literal.length());
+                if (start < prefix.length()) {
                     return null;
                 }
                 values[i] = value.substring(start + literal.length(), end);
                 end = start;
-            }
-            if (end <= prefix.length()) {
-                return null;
             }
             values[0] = value.substring(prefix.length(), end);
             return values;
