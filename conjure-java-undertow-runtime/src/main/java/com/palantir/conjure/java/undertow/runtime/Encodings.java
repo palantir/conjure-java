@@ -172,7 +172,7 @@ public final class Encodings {
 
     private static ObjectMapper configure(ObjectMapper mapper) {
         // See documentation on Encoding.Serializer#serialize: Implementations must not close the stream.
-        return mapper.registerModule(UnknownUnionVariants.jacksonModule())
+        return mapper.registerModule(new UnknownUnionVariantsModule())
                 .disable(JsonGenerator.Feature.AUTO_CLOSE_TARGET)
                 // Avoid flushing, allowing us to set content-length if the length is below the buffer size.
                 .disable(JsonGenerator.Feature.FLUSH_PASSED_TO_STREAM);
