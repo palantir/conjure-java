@@ -7,6 +7,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import com.fasterxml.jackson.annotation.JsonSetter;
+import com.fasterxml.jackson.annotation.JsonTypeName;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import com.palantir.conjure.java.lib.SafeLong;
@@ -72,6 +73,7 @@ public abstract sealed class SimpleUnion
 
     public sealed interface Known permits Foo, Bar, Baz {}
 
+    @JsonTypeName("foo")
     @JsonPropertyOrder("type")
     @JsonDeserialize
     @JsonSerialize
@@ -119,6 +121,7 @@ public abstract sealed class SimpleUnion
         }
     }
 
+    @JsonTypeName("bar")
     @JsonPropertyOrder("type")
     @JsonDeserialize
     @JsonSerialize
@@ -166,6 +169,7 @@ public abstract sealed class SimpleUnion
         }
     }
 
+    @JsonTypeName("baz")
     @JsonPropertyOrder("type")
     @JsonDeserialize
     @JsonSerialize
