@@ -69,6 +69,7 @@ dependencies {
     testImplementation project(':conjure-java-undertow-runtime')
     testImplementation 'com.fasterxml.jackson.core:jackson-core'
     testImplementation 'com.fasterxml.jackson.jakarta.rs:jackson-jakarta-rs-json-provider'
+    testImplementation 'com.google.testing.compile:compile-testing'
     testImplementation 'com.palantir.conjure.java.api:service-config'
     testImplementation 'com.palantir.conjure.java.api:ssl-config'
     testImplementation 'com.palantir.conjure.java.api:test-utils', {
