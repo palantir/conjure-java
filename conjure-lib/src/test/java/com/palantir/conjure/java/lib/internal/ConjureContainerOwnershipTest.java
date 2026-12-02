@@ -28,11 +28,13 @@ import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.fasterxml.jackson.databind.jsontype.NamedType;
+import com.fasterxml.jackson.datatype.jdk8.Jdk8Module;
 import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
@@ -46,6 +48,24 @@ final class ConjureContainerOwnershipTest {
             """, MapNode.class);
 
         assertThat(root).isEqualTo(new MapNode(Map.of("branch", new SetNode(Set.of(new MapNode(Map.of()))))));
+    }
+
+    @Test
+    void readsAliasKeyedMapsWithOptionalBackReferencesLikeJackson() throws IOException {
+        ObjectMapper jackson = new ObjectMapper().registerModule(new Jdk8Module());
+        ObjectMapper conjure = jackson.copy().addMixIn(Fields.class, OwnedFields.class);
+        String json = """
+            {"fields":{"branch":{"nested":{"fields":{"leaf":{}}}},"absent":{"nested":null}}}
+            """;
+
+        Fields expected = jackson.readValue(json, Fields.class);
+        assertThat(expected.fields()
+                        .get(new FieldName("branch"))
+                        .nested()
+                        .orElseThrow()
+                        .fields())
+                .containsEntry(new FieldName("leaf"), new Field(Optional.empty()));
+        assertThat(conjure.readValue(json, Fields.class)).isEqualTo(expected);
     }
 
     @Test
@@ -139,6 +159,17 @@ final class ConjureContainerOwnershipTest {
 
     @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.WRAPPER_ARRAY)
     private interface TypedEntry {}
+
+    record FieldName(String value) {}
+
+    record Fields(Map<FieldName, Field> fields) {}
+
+    record Field(Optional<Fields> nested) {}
+
+    interface OwnedFields {
+        @JsonDeserialize(using = ConjureJacksonSupport.ContainerDeserializer.class)
+        Map<FieldName, Field> fields();
+    }
 
     record MapNode(
             @JsonDeserialize(using = ConjureJacksonSupport.ContainerDeserializer.class)
