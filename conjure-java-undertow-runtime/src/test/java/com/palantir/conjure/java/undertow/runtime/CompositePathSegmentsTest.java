@@ -17,11 +17,9 @@
 package com.palantir.conjure.java.undertow.runtime;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.google.common.collect.Iterables;
 import com.palantir.conjure.java.undertow.lib.Endpoint;
-import com.palantir.logsafe.exceptions.SafeIllegalArgumentException;
 import io.undertow.Undertow;
 import io.undertow.UndertowOptions;
 import io.undertow.server.handlers.ResponseCodeHandler;
@@ -63,7 +61,11 @@ public final class CompositePathSegmentsTest {
                                 })
                                 .build()))
                         .services(EndpointService.of(
-                                endpoint("/stress/{a}-{b}-{c}.json", 200), endpoint("/mid/{a}.json/{b}", 200)))
+                                endpoint("/stress/{a}-{b}-{c}.json", 200),
+                                endpoint("/files/{id}.png", 201),
+                                endpoint("/files/{id}.json", 202),
+                                endpoint("/files/{id}", 203),
+                                endpoint("/mid/{a}.json/{b}", 200)))
                         .build())
                 .build();
         server.start();
@@ -112,12 +114,10 @@ public final class CompositePathSegmentsTest {
     }
 
     @Test
-    public void rejectsRoutesThatDifferOnlyInLiterals() {
-        ConjureHandler.Builder builder = ConjureHandler.builder()
-                .services(EndpointService.of(endpoint("/files/{id}.png", 200), endpoint("/files/{id}.json", 200)));
-        assertThatThrownBy(builder::build)
-                .isInstanceOf(SafeIllegalArgumentException.class)
-                .hasMessageContaining("Routes may not differ only in literals within a path segment");
+    public void dispatchesRoutesThatDifferOnlyInLiterals() throws IOException {
+        assertThat(execute("/files/a.png").getResponseCode()).isEqualTo(201);
+        assertThat(execute("/files/a.json").getResponseCode()).isEqualTo(202);
+        assertThat(execute("/files/a.txt").getResponseCode()).isEqualTo(203);
     }
 
     @Test
