@@ -11,6 +11,7 @@ import com.fasterxml.jackson.annotation.JsonTypeName;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import com.palantir.conjure.java.lib.internal.ConjureJacksonSupport;
+import com.palantir.conjure.java.lib.internal.UnknownUnionSubType;
 import com.palantir.logsafe.Preconditions;
 import com.palantir.logsafe.Safe;
 import com.palantir.logsafe.SafeArg;
@@ -104,6 +105,7 @@ public abstract sealed class None permits None.Value, None.Unknown {
         }
     }
 
+    @UnknownUnionSubType
     @JsonPropertyOrder("type")
     @JsonDeserialize
     @JsonSerialize
