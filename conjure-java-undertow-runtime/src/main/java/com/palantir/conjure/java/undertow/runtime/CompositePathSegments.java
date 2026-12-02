@@ -64,13 +64,17 @@ final class CompositePathSegments {
                         exchange.getAttachment(PathTemplateMatch.ATTACHMENT_KEY).getParameters();
                 // With DECODE_URL disabled, values are still encoded here and decoded later by URLDecodingHandler
                 boolean encoded = !exchange.getConnection().getUndertowOptions().get(UndertowOptions.DECODE_URL, true);
-                List<String> captured = first.segments().stream()
+                List<String> decodedSegments = first.segments().stream()
                         .map(segment -> params.get(segment.variables().get(0)))
                         .map(value ->
                                 encoded ? URLUtils.decode(value, "UTF-8", true, false, new StringBuilder()) : value)
                         .toList();
                 for (Route route : group) {
-                    if (route.apply(params, captured, encoded)) {
+                    Map<String, String> matched = route.match(decodedSegments);
+                    if (matched != null) {
+                        // Re-encode so URLDecodingHandler decodes each value exactly once
+                        matched.forEach(
+                                (name, value) -> params.put(name, encoded ? PATH_SEGMENT.escape(value) : value));
                         route.handler().handleRequest(exchange);
                         return;
                     }
@@ -108,23 +112,21 @@ final class CompositePathSegments {
                     .sum();
         }
 
-        /** Splits the decoded values Undertow captured into this route's parameters, if they fit. */
-        boolean apply(Map<String, String> params, List<String> captured, boolean encoded) {
-            // Collect first so a route that doesn't fit leaves the captured values intact for the next one
+        /** Returns this route's parameters extracted from the decoded segment values, or null if they don't fit. */
+        @Nullable
+        Map<String, String> match(List<String> decodedSegments) {
             Map<String, String> values = new HashMap<>();
             for (int i = 0; i < segments.size(); i++) {
                 Composite segment = segments.get(i);
-                String[] split = segment.split(captured.get(i));
+                String[] split = segment.split(decodedSegments.get(i));
                 if (split == null) {
-                    return false;
+                    return null;
                 }
                 for (int j = 0; j < split.length; j++) {
-                    // Match on decoded text, but re-encode so URLDecodingHandler decodes each value exactly once
-                    values.put(segment.variables().get(j), encoded ? PATH_SEGMENT.escape(split[j]) : split[j]);
+                    values.put(segment.variables().get(j), split[j]);
                 }
             }
-            params.putAll(values);
-            return true;
+            return values;
         }
     }
 
