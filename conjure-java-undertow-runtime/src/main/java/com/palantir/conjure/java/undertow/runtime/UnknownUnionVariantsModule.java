@@ -17,16 +17,20 @@
 package com.palantir.conjure.java.undertow.runtime;
 
 import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.core.JsonToken;
 import com.fasterxml.jackson.databind.BeanDescription;
 import com.fasterxml.jackson.databind.DeserializationConfig;
 import com.fasterxml.jackson.databind.DeserializationContext;
 import com.fasterxml.jackson.databind.JsonDeserializer;
+import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.deser.BeanDeserializerModifier;
 import com.fasterxml.jackson.databind.deser.std.DelegatingDeserializer;
 import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.palantir.conjure.java.lib.internal.UnknownUnionSubType;
+import com.palantir.conjure.java.lib.internal.UnknownUnionVariantException;
 import com.palantir.conjure.java.lib.internal.UnknownUnionVariants;
 import java.io.IOException;
+import javax.annotation.Nullable;
 
 final class UnknownUnionVariantsModule extends SimpleModule {
     UnknownUnionVariantsModule() {
@@ -56,9 +60,35 @@ final class UnknownUnionVariantsModule extends SimpleModule {
         @Override
         public Object deserialize(JsonParser parser, DeserializationContext context) throws IOException {
             if (UnknownUnionVariants.shouldReject(context)) {
-                return context.reportInputMismatch(handledType(), "Unknown Conjure union variant");
+                String variant = readUnionDiscriminator(parser, context);
+                Class<?> unionType = handledType().getEnclosingClass();
+                if (variant != null && unionType != null) {
+                    throw new UnknownUnionVariantException(parser, context.constructType(unionType), variant);
+                }
+                return context.reportInputMismatch(handledType(), "Missing Conjure union discriminator");
             }
             return super.deserialize(parser, context);
+        }
+
+        @Nullable
+        private static String readUnionDiscriminator(JsonParser parser, DeserializationContext context)
+                throws IOException {
+            // Jackson replays the visible type id alongside the union's other fields.
+            if (parser.isExpectedStartObjectToken()) {
+                parser.nextToken();
+            }
+            boolean ignoreCase = context.isEnabled(MapperFeature.ACCEPT_CASE_INSENSITIVE_PROPERTIES);
+            while (parser.hasToken(JsonToken.FIELD_NAME)) {
+                String field = parser.currentName();
+                JsonToken value = parser.nextToken();
+                if (value == JsonToken.VALUE_STRING
+                        && ("type".equals(field) || (ignoreCase && "type".equalsIgnoreCase(field)))) {
+                    return parser.getText();
+                }
+                parser.skipChildren();
+                parser.nextToken();
+            }
+            return null;
         }
     }
 }

@@ -468,7 +468,7 @@ public final class ConjureJacksonSupport {
             Class<? extends T> variantType = variants.get(type);
             if (variantType == null) {
                 if (UnknownUnionVariants.shouldReject(context)) {
-                    return context.reportInputMismatch(unionClass, "Unknown Conjure union variant");
+                    throw new UnknownUnionVariantException(parser, context.constructType(unionClass), type);
                 }
                 return unknownFactory.apply(type, deserializeUnknown(parser, context));
             }
