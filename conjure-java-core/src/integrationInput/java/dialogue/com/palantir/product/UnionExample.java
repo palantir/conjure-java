@@ -7,6 +7,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import com.fasterxml.jackson.annotation.JsonSetter;
+import com.fasterxml.jackson.annotation.JsonTypeName;
 import com.fasterxml.jackson.annotation.Nulls;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
@@ -93,6 +94,7 @@ public abstract sealed class UnionExample
     public sealed interface Known
             permits StringVariant, IntVariant, ObjectVariant, CollectionVariant, OptionalVariant {}
 
+    @JsonTypeName("stringVariant")
     @JsonPropertyOrder("type")
     @JsonDeserialize
     @JsonSerialize
@@ -140,6 +142,7 @@ public abstract sealed class UnionExample
         }
     }
 
+    @JsonTypeName("intVariant")
     @JsonPropertyOrder("type")
     @JsonDeserialize
     @JsonSerialize
@@ -187,6 +190,7 @@ public abstract sealed class UnionExample
         }
     }
 
+    @JsonTypeName("objectVariant")
     @JsonPropertyOrder("type")
     @JsonDeserialize
     @JsonSerialize
@@ -234,6 +238,7 @@ public abstract sealed class UnionExample
         }
     }
 
+    @JsonTypeName("collectionVariant")
     @JsonPropertyOrder("type")
     @JsonDeserialize
     @JsonSerialize
@@ -282,6 +287,7 @@ public abstract sealed class UnionExample
         }
     }
 
+    @JsonTypeName("optionalVariant")
     @JsonPropertyOrder("type")
     @JsonDeserialize
     @JsonSerialize

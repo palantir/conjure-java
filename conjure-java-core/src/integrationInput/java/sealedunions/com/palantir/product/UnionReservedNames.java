@@ -7,6 +7,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import com.fasterxml.jackson.annotation.JsonSetter;
+import com.fasterxml.jackson.annotation.JsonTypeName;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import com.palantir.conjure.java.lib.internal.ConjureJacksonSupport;
@@ -194,6 +195,7 @@ public abstract sealed class UnionReservedNames
                     None,
                     UnionReservedNames_ {}
 
+    @JsonTypeName("known")
     @JsonPropertyOrder("type")
     @JsonDeserialize
     @JsonSerialize
@@ -241,6 +243,7 @@ public abstract sealed class UnionReservedNames
         }
     }
 
+    @JsonTypeName("unknown")
     @JsonPropertyOrder("type")
     @JsonDeserialize
     @JsonSerialize
@@ -288,6 +291,7 @@ public abstract sealed class UnionReservedNames
         }
     }
 
+    @JsonTypeName("if")
     @JsonPropertyOrder("type")
     @JsonDeserialize
     @JsonSerialize
@@ -335,6 +339,7 @@ public abstract sealed class UnionReservedNames
         }
     }
 
+    @JsonTypeName("new")
     @JsonPropertyOrder("type")
     @JsonDeserialize
     @JsonSerialize
@@ -382,6 +387,7 @@ public abstract sealed class UnionReservedNames
         }
     }
 
+    @JsonTypeName("interface")
     @JsonPropertyOrder("type")
     @JsonDeserialize
     @JsonSerialize
@@ -429,6 +435,7 @@ public abstract sealed class UnionReservedNames
         }
     }
 
+    @JsonTypeName("void")
     @JsonPropertyOrder("type")
     @JsonDeserialize
     @JsonSerialize
@@ -476,6 +483,7 @@ public abstract sealed class UnionReservedNames
         }
     }
 
+    @JsonTypeName("return")
     @JsonPropertyOrder("type")
     @JsonDeserialize
     @JsonSerialize
@@ -523,6 +531,7 @@ public abstract sealed class UnionReservedNames
         }
     }
 
+    @JsonTypeName("private")
     @JsonPropertyOrder("type")
     @JsonDeserialize
     @JsonSerialize
@@ -570,6 +579,7 @@ public abstract sealed class UnionReservedNames
         }
     }
 
+    @JsonTypeName("public")
     @JsonPropertyOrder("type")
     @JsonDeserialize
     @JsonSerialize
@@ -617,6 +627,7 @@ public abstract sealed class UnionReservedNames
         }
     }
 
+    @JsonTypeName("int")
     @JsonPropertyOrder("type")
     @JsonDeserialize
     @JsonSerialize
@@ -664,6 +675,7 @@ public abstract sealed class UnionReservedNames
         }
     }
 
+    @JsonTypeName("import")
     @JsonPropertyOrder("type")
     @JsonDeserialize
     @JsonSerialize
@@ -711,6 +723,7 @@ public abstract sealed class UnionReservedNames
         }
     }
 
+    @JsonTypeName("final")
     @JsonPropertyOrder("type")
     @JsonDeserialize
     @JsonSerialize
@@ -758,6 +771,7 @@ public abstract sealed class UnionReservedNames
         }
     }
 
+    @JsonTypeName("throws")
     @JsonPropertyOrder("type")
     @JsonDeserialize
     @JsonSerialize
@@ -805,6 +819,7 @@ public abstract sealed class UnionReservedNames
         }
     }
 
+    @JsonTypeName("static")
     @JsonPropertyOrder("type")
     @JsonDeserialize
     @JsonSerialize
@@ -852,6 +867,7 @@ public abstract sealed class UnionReservedNames
         }
     }
 
+    @JsonTypeName("none")
     @JsonPropertyOrder("type")
     @JsonDeserialize
     @JsonSerialize
@@ -899,6 +915,7 @@ public abstract sealed class UnionReservedNames
         }
     }
 
+    @JsonTypeName("unionReservedNames")
     @JsonPropertyOrder("type")
     @JsonDeserialize
     @JsonSerialize

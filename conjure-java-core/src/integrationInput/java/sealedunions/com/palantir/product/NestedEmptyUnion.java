@@ -7,6 +7,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import com.fasterxml.jackson.annotation.JsonSetter;
+import com.fasterxml.jackson.annotation.JsonTypeName;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import com.palantir.conjure.java.lib.internal.ConjureJacksonSupport;
@@ -56,6 +57,7 @@ public abstract sealed class NestedEmptyUnion permits NestedEmptyUnion.Empty, Ne
 
     public sealed interface Known permits Empty {}
 
+    @JsonTypeName("empty")
     @JsonPropertyOrder("type")
     @JsonDeserialize
     @JsonSerialize
