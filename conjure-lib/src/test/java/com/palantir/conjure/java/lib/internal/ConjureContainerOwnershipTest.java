@@ -40,6 +40,15 @@ final class ConjureContainerOwnershipTest {
     private final ObjectMapper mapper = new ObjectMapper();
 
     @Test
+    void readsMutuallyRecursiveMapsAndSets() throws IOException {
+        MapNode root = mapper.readValue("""
+            {"children":{"branch":{"children":[{"children":{}}]}}}
+            """, MapNode.class);
+
+        assertThat(root).isEqualTo(new MapNode(Map.of("branch", new SetNode(Set.of(new MapNode(Map.of()))))));
+    }
+
+    @Test
     void copiesStandardScalarMergeInputs() throws IOException {
         for (boolean immutable : List.of(false, true)) {
             Map<String, Integer> map = immutable ? Map.of("original", 1) : new LinkedHashMap<>(Map.of("original", 1));
@@ -130,6 +139,14 @@ final class ConjureContainerOwnershipTest {
 
     @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.WRAPPER_ARRAY)
     private interface TypedEntry {}
+
+    record MapNode(
+            @JsonDeserialize(using = ConjureJacksonSupport.ContainerDeserializer.class)
+            Map<String, SetNode> children) {}
+
+    record SetNode(
+            @JsonDeserialize(using = ConjureJacksonSupport.ContainerDeserializer.class)
+            Set<MapNode> children) {}
 
     static final class Merge {
         @JsonMerge

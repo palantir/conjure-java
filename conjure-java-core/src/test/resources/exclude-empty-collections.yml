@@ -8,6 +8,9 @@ types:
         alias: set<integer>
       CollectionsTestAliasMap:
         alias: map<string, integer>
+      RecursiveMapExample:
+        fields:
+          children: map<string, RecursiveMapExample>
       CollectionsTestObject:
         fields:
           items: list<string>

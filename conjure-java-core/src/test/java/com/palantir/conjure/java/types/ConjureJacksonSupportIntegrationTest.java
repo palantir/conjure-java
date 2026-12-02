@@ -27,6 +27,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.palantir.conjure.java.lib.SafeLong;
 import com.palantir.conjure.java.serialization.ObjectMappers;
+import excludeemptycollections.com.palantir.product.RecursiveMapExample;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
@@ -105,6 +106,17 @@ final class ConjureJacksonSupportIntegrationTest {
                 .isEqualTo("map");
         assertThat(builder.getDeclaredMethod("map", Map.class).getAnnotation(JsonSetter.class))
                 .isNull();
+    }
+
+    @Test
+    void readsGeneratedBeanWithRecursiveMapValues() throws IOException {
+        RecursiveMapExample root = mapper.readerFor(RecursiveMapExample.class).readValue("""
+            {"children":{"branch":{"children":{"leaf":{}}}}}
+            """);
+
+        RecursiveMapExample leaf = RecursiveMapExample.of(Map.of());
+        RecursiveMapExample branch = RecursiveMapExample.of(Map.of("leaf", leaf));
+        assertThat(root).isEqualTo(RecursiveMapExample.of(Map.of("branch", branch)));
     }
 
     record Example(String type, String jsonValue, SimpleUnion value) {}
