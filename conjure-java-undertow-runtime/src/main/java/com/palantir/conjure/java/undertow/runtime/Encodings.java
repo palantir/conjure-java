@@ -23,12 +23,16 @@ import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectReader;
 import com.fasterxml.jackson.databind.ObjectWriter;
+import com.palantir.conjure.java.api.errors.ErrorType;
+import com.palantir.conjure.java.api.errors.ServiceException;
+import com.palantir.conjure.java.lib.internal.UnknownUnionVariantException;
 import com.palantir.conjure.java.lib.internal.UnknownUnionVariants;
 import com.palantir.conjure.java.serialization.ObjectMappers;
 import com.palantir.conjure.java.undertow.lib.Endpoint;
 import com.palantir.conjure.java.undertow.lib.TypeMarker;
 import com.palantir.logsafe.Preconditions;
 import com.palantir.logsafe.SafeArg;
+import com.palantir.logsafe.UnsafeArg;
 import com.palantir.logsafe.exceptions.SafeIllegalArgumentException;
 import com.palantir.logsafe.exceptions.SafeIoException;
 import java.io.IOException;
@@ -38,6 +42,9 @@ import java.io.IOException;
 //              and https://groups.google.com/forum/#!topic/jackson-user/m_prSo8d_Pw
 public final class Encodings {
     private static final String REJECT_UNKNOWN_UNION_VARIANTS_TAG = "server-reject-unknown-union-variants";
+    private static final int MAX_REPORTED_VARIANT_LENGTH = 128;
+    private static final ErrorType UNKNOWN_UNION_VARIANT =
+            ErrorType.create(ErrorType.Code.INVALID_ARGUMENT, "Conjure:UnknownUnionVariant");
 
     private Encodings() {}
 
@@ -100,6 +107,8 @@ public final class Encodings {
                     // Bad input should result in a 4XX response status, throw IAE rather than NPE.
                     Preconditions.checkArgument(value != null, "cannot deserialize a JSON null value");
                     return value;
+                } catch (UnknownUnionVariantException e) {
+                    throw unknownUnionVariant(e);
                 } catch (JsonMappingException e) {
                     // JsonMappingException includes both MismatchedInputException and InvalidDefinitionException
                     // which is important for us to detect when both parsing fails (in jackson code) and when object
@@ -132,6 +141,15 @@ public final class Encodings {
                 }
             };
         }
+    }
+
+    private static ServiceException unknownUnionVariant(UnknownUnionVariantException cause) {
+        SafeArg<String> unionType =
+                SafeArg.of("unionType", cause.getBaseType().getRawClass().getSimpleName());
+        String variant = cause.getTypeId();
+        return variant.length() <= MAX_REPORTED_VARIANT_LENGTH
+                ? new ServiceException(UNKNOWN_UNION_VARIANT, cause, unionType, UnsafeArg.of("unknownVariant", variant))
+                : new ServiceException(UNKNOWN_UNION_VARIANT, cause, unionType);
     }
 
     /** Returns a serializer for the Conjure JSON wire format. */

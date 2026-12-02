@@ -29,7 +29,6 @@ import com.palantir.conjure.java.api.errors.QosReasons.QosResponseEncodingAdapte
 import com.palantir.conjure.java.api.errors.RemoteException;
 import com.palantir.conjure.java.api.errors.ServiceException;
 import com.palantir.conjure.java.api.errors.UnknownRemoteException;
-import com.palantir.conjure.java.lib.internal.UnknownUnionVariantException;
 import com.palantir.conjure.java.undertow.lib.ExceptionHandler;
 import com.palantir.conjure.java.undertow.lib.Serializer;
 import com.palantir.conjure.java.undertow.lib.TypeMarker;
@@ -38,7 +37,6 @@ import com.palantir.deadlines.DeadlineExpiredReasons;
 import com.palantir.logsafe.Arg;
 import com.palantir.logsafe.SafeArg;
 import com.palantir.logsafe.SafeLoggable;
-import com.palantir.logsafe.UnsafeArg;
 import com.palantir.logsafe.logger.SafeLogger;
 import com.palantir.logsafe.logger.SafeLoggerFactory;
 import io.undertow.io.UndertowOutputStream;
@@ -64,9 +62,6 @@ public enum ConjureExceptions implements ExceptionHandler {
 
     private static final SafeLogger log = SafeLoggerFactory.get(ConjureExceptions.class);
     private static final int MAX_CAUSE_DEPTH = 100;
-    private static final int MAX_REPORTED_VARIANT_LENGTH = 128;
-    private static final ErrorType UNKNOWN_UNION_VARIANT =
-            ErrorType.create(ErrorType.Code.INVALID_ARGUMENT, "Conjure:UnknownUnionVariant");
     // Exceptions should always be serialized using JSON
     private static final Serializer<ConjureError> serializer =
             new ConjureBodySerDe(Collections.singletonList(Encodings.json())).serializer(new TypeMarker<>() {});
@@ -304,21 +299,11 @@ public enum ConjureExceptions implements ExceptionHandler {
                 exception.getErrorType().httpErrorCode());
     }
 
-    private static void frameworkException(HttpServerExchange exchange, FrameworkException failure) {
-        ServiceException exception;
-        if (failure.getCause() instanceof UnknownUnionVariantException unknown) {
-            Arg<String> unionType =
-                    SafeArg.of("unionType", unknown.getBaseType().getRawClass().getSimpleName());
-            String variant = unknown.getTypeId();
-            exception = variant.length() <= MAX_REPORTED_VARIANT_LENGTH
-                    ? new ServiceException(
-                            UNKNOWN_UNION_VARIANT, failure, unionType, UnsafeArg.of("unknownVariant", variant))
-                    : new ServiceException(UNKNOWN_UNION_VARIANT, failure, unionType);
-        } else {
-            exception = new ServiceException(failure.getErrorType(), failure);
-        }
-        log(exception, failure, false);
-        writeResponse(exchange, Optional.of(ConjureError.fromServiceException(exception)), failure.getStatusCode());
+    private static void frameworkException(HttpServerExchange exchange, FrameworkException frameworkException) {
+        int statusCode = frameworkException.getStatusCode();
+        ServiceException exception = new ServiceException(frameworkException.getErrorType(), frameworkException);
+        log(exception, frameworkException, false);
+        writeResponse(exchange, Optional.of(ConjureError.fromServiceException(exception)), statusCode);
     }
 
     private static void deadlineExpiredException(HttpServerExchange exchange, DeadlineExpiredException exception) {
