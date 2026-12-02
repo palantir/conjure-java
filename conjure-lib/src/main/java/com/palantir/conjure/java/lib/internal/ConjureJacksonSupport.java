@@ -30,6 +30,7 @@ import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.SerializerProvider;
 import com.fasterxml.jackson.databind.deser.BeanDeserializer;
 import com.fasterxml.jackson.databind.deser.ContextualDeserializer;
+import com.fasterxml.jackson.databind.deser.SettableBeanProperty;
 import com.fasterxml.jackson.databind.deser.UnresolvedForwardReference;
 import com.fasterxml.jackson.databind.deser.impl.JDKValueInstantiators;
 import com.fasterxml.jackson.databind.deser.std.CollectionDeserializer;
@@ -76,6 +77,16 @@ public final class ConjureJacksonSupport {
         @Override
         public JsonDeserializer<?> createContextual(DeserializationContext context, BeanProperty property)
                 throws JsonMappingException {
+            // Jackson contextualizes annotated bean properties twice. Resolve the entries on the second pass,
+            // when Jackson has registered the enclosing bean deserializer for recursive lookups.
+            if (property instanceof SettableBeanProperty settable && !settable.hasValueDeserializer()) {
+                return this;
+            }
+            return ownedContainerDeserializer(context, property);
+        }
+
+        private static JsonDeserializer<?> ownedContainerDeserializer(
+                DeserializationContext context, BeanProperty property) throws JsonMappingException {
             JavaType type = property.getType();
             boolean map = type.isTypeOrSubTypeOf(Map.class);
             if (!map) {

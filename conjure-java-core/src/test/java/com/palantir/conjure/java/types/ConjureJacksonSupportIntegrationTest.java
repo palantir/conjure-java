@@ -21,18 +21,25 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import allexamples.com.palantir.product.ManyFieldExample;
 import com.fasterxml.jackson.annotation.JsonSetter;
+import com.fasterxml.jackson.annotation.JsonSubTypes;
+import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.fasterxml.jackson.databind.json.JsonMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.palantir.conjure.java.lib.SafeLong;
 import com.palantir.conjure.java.serialization.ObjectMappers;
+import excludeemptycollections.com.palantir.product.RecursiveMapExample;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import sealedunions.com.palantir.product.NestedEmptyUnion;
 import sealedunions.com.palantir.product.SimpleUnion;
 import sealedunions.com.palantir.product.SimpleUnionAlias;
 
@@ -106,6 +113,65 @@ final class ConjureJacksonSupportIntegrationTest {
         assertThat(builder.getDeclaredMethod("map", Map.class).getAnnotation(JsonSetter.class))
                 .isNull();
     }
+
+    @Test
+    void readsGeneratedBeanWithRecursiveMapValues() throws IOException {
+        RecursiveMapExample root = mapper.readerFor(RecursiveMapExample.class).readValue("""
+            {"children":{"branch":{"children":{"leaf":{}}}}}
+            """);
+
+        RecursiveMapExample leaf = RecursiveMapExample.of(Map.of());
+        RecursiveMapExample branch = RecursiveMapExample.of(Map.of("leaf", leaf));
+        assertThat(root).isEqualTo(RecursiveMapExample.of(Map.of("branch", branch)));
+    }
+
+    @ParameterizedTest
+    @MethodSource("wireFormats")
+    void readsRecursiveUnionsLikeJacksonTypeInfo(ObjectMapper format) throws IOException {
+        ObjectMapper jackson = format.copy().addMixIn(NestedEmptyUnion.class, JacksonUnion.class);
+        ObjectNode empty = format.createObjectNode().put("type", "empty");
+        empty.putObject("empty");
+        ObjectNode unknown =
+                format.createObjectNode().put("future", new byte[] {0, 1, -1}).put("type", "future");
+        ObjectNode branch = format.createObjectNode();
+        branch.putArray("children").add(empty).add(unknown).add(empty);
+        branch.put("type", "children");
+        ObjectNode root = format.createObjectNode().put("type", "children");
+        root.putArray("children").add(branch);
+
+        for (ObjectNode node : List.of(branch, root)) {
+            byte[] input = format.writeValueAsBytes(node);
+            NestedEmptyUnion expected = jackson.readValue(input, NestedEmptyUnion.class);
+            assertThat(expected).isInstanceOf(NestedEmptyUnion.Children.class);
+            assertThat(format.readValue(input, NestedEmptyUnion.class))
+                    .usingRecursiveComparison()
+                    .isEqualTo(expected);
+        }
+
+        byte[] malformed = format.writeValueAsBytes(branch.put("children", 42));
+        for (ObjectMapper reader : List.of(jackson, format)) {
+            assertThatThrownBy(() -> reader.readValue(malformed, NestedEmptyUnion.class))
+                    .isInstanceOf(JsonMappingException.class);
+        }
+    }
+
+    private static List<ObjectMapper> wireFormats() {
+        return List.of(ObjectMappers.newClientObjectMapper(), ObjectMappers.newSmileClientObjectMapper());
+    }
+
+    // Restore the annotations generated before ConjureJacksonSupport handled sealed unions.
+    @JsonDeserialize
+    @JsonTypeInfo(
+            use = JsonTypeInfo.Id.NAME,
+            include = JsonTypeInfo.As.EXISTING_PROPERTY,
+            property = "type",
+            visible = true,
+            defaultImpl = NestedEmptyUnion.Unknown.class)
+    @JsonSubTypes({
+        @JsonSubTypes.Type(value = NestedEmptyUnion.Empty.class, name = "empty"),
+        @JsonSubTypes.Type(value = NestedEmptyUnion.Children.class, name = "children")
+    })
+    private interface JacksonUnion {}
 
     record Example(String type, String jsonValue, SimpleUnion value) {}
 

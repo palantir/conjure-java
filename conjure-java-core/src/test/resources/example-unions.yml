@@ -37,6 +37,7 @@ types:
       NestedEmptyUnion:
         union:
           empty: EmptyObject
+          children: set<NestedEmptyUnion>
       CamelCaseUnion:
         union:
           camelCasedField: string
