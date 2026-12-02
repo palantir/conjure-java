@@ -16,118 +16,82 @@
 
 package com.palantir.conjure.java.undertow.runtime;
 
-import com.google.common.collect.ListMultimap;
-import com.google.common.collect.MultimapBuilder;
 import com.google.common.collect.Multimaps;
-import com.google.common.escape.Escaper;
-import com.google.common.net.UrlEscapers;
-import io.undertow.UndertowOptions;
+import com.palantir.conjure.java.undertow.lib.Endpoint;
+import com.palantir.logsafe.Preconditions;
+import com.palantir.logsafe.SafeArg;
 import io.undertow.server.HttpHandler;
-import io.undertow.server.RoutingHandler;
-import io.undertow.util.HttpString;
 import io.undertow.util.PathTemplateMatch;
-import io.undertow.util.URLUtils;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
+import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 import javax.annotation.Nullable;
 
-/** Registers routes whose path segments mix literals and parameters, e.g. {@code {id}.{format}}, which Undertow can't. */
+/** Supports path segments that mix literals and parameters, e.g. {@code {id}.{format}}, which Undertow can't route. */
 final class CompositePathSegments {
 
     private static final Pattern VARIABLE = Pattern.compile("\\{([^{}]+)}");
-    private static final Escaper PATH_SEGMENT = UrlEscapers.urlPathSegmentEscaper();
+    // A segment containing a variable, capturing its first variable
+    private static final Pattern SEGMENT = Pattern.compile("[^/{]*\\{([^{}/]+)}[^/]*");
 
-    // Routes that Undertow sees as the same route, keyed by method and template without parameter names
-    private final ListMultimap<String, Route> routes =
-            MultimapBuilder.linkedHashKeys().arrayListValues().build();
-
-    void add(HttpString method, String template, HttpHandler handler) {
-        Route route = Route.of(method, template, handler);
-        routes.put(method + " " + ConjureHandler.normalizeTemplate(route.routingTemplate()), route);
-    }
-
-    void register(RoutingHandler routingHandler, HttpHandler fallback) {
-        for (List<Route> group : Multimaps.asMap(routes).values()) {
-            Route first = group.get(0);
-            if (group.size() == 1 && first.template().equals(first.routingTemplate())) {
-                routingHandler.add(first.method(), first.template(), first.handler());
-                continue;
-            }
-            // Most specific first, so e.g. {id}.json is tried before {id}
-            group.sort(Comparator.comparingInt(Route::literalLength).reversed());
-            routingHandler.add(first.method(), first.routingTemplate(), exchange -> {
-                Map<String, String> params =
-                        exchange.getAttachment(PathTemplateMatch.ATTACHMENT_KEY).getParameters();
-                // With DECODE_URL disabled, values are still encoded here and decoded later by URLDecodingHandler
-                boolean encoded = !exchange.getConnection().getUndertowOptions().get(UndertowOptions.DECODE_URL, true);
-                List<String> decodedSegments = first.segments().stream()
-                        .map(segment -> params.get(segment.variables().get(0)))
-                        .map(value ->
-                                encoded ? URLUtils.decode(value, "UTF-8", true, false, new StringBuilder()) : value)
-                        .toList();
-                for (Route route : group) {
-                    Map<String, String> matched = route.match(decodedSegments);
-                    if (matched != null) {
-                        // Re-encode so URLDecodingHandler decodes each value exactly once
-                        matched.forEach(
-                                (name, value) -> params.put(name, encoded ? PATH_SEGMENT.escape(value) : value));
-                        route.handler().handleRequest(exchange);
-                        return;
+    /** Routes each composite segment as its first parameter, then splits the matched value into all its parameters. */
+    static Endpoint route(Endpoint endpoint, HttpHandler fallback) {
+        List<Composite> composites = Arrays.stream(endpoint.template().split("/"))
+                .filter(segment -> VARIABLE.matcher(segment).find()
+                        && !VARIABLE.matcher(segment).matches())
+                .map(segment -> new Composite(
+                        List.of(VARIABLE.split(segment, -1)),
+                        VARIABLE.matcher(segment)
+                                .results()
+                                .map(result -> result.group(1))
+                                .toList()))
+                .toList();
+        if (composites.isEmpty()) {
+            return endpoint;
+        }
+        HttpHandler handler = endpoint.handler();
+        return Endpoint.builder()
+                .from(endpoint)
+                .template(routingTemplate(endpoint.template()))
+                .handler(exchange -> {
+                    Map<String, String> params = exchange.getAttachment(PathTemplateMatch.ATTACHMENT_KEY)
+                            .getParameters();
+                    for (Composite composite : composites) {
+                        String[] values =
+                                composite.split(params.get(composite.variables().get(0)));
+                        if (values == null) {
+                            // Treat a value that doesn't fit the segment as an unmatched route
+                            fallback.handleRequest(exchange);
+                            return;
+                        }
+                        for (int i = 0; i < values.length; i++) {
+                            params.put(composite.variables().get(i), values[i]);
+                        }
                     }
-                }
-                // Treat a value that doesn't fit any route as an unmatched route
-                fallback.handleRequest(exchange);
-            });
+                    handler.handleRequest(exchange);
+                })
+                .build();
+    }
+
+    /** Rejects routes that Undertow can't tell apart once routed, e.g. {@code {id}.png} and {@code {id}.json}. */
+    static void checkCollisions(List<Endpoint> endpoints) {
+        for (Collection<Endpoint> group : Multimaps.index(
+                        endpoints,
+                        e -> e.method() + " " + ConjureHandler.normalizeTemplate(routingTemplate(e.template())))
+                .asMap()
+                .values()) {
+            Preconditions.checkArgument(
+                    group.size() == 1,
+                    "Routes may not differ only in literals within a path segment, use a parameter e.g. {id}.{format}",
+                    SafeArg.of(
+                            "templates", group.stream().map(Endpoint::template).toList()));
         }
     }
 
-    /** A route whose variable segments are each routed by Undertow as their first variable, e.g. {@code {id}}. */
-    private record Route(
-            HttpString method, String template, HttpHandler handler, String routingTemplate, List<Composite> segments) {
-
-        static Route of(HttpString method, String template, HttpHandler handler) {
-            List<Composite> segments = new ArrayList<>();
-            String[] parts = template.split("/", -1);
-            for (int i = 0; i < parts.length; i++) {
-                List<String> variables = VARIABLE.matcher(parts[i])
-                        .results()
-                        .map(result -> result.group(1))
-                        .toList();
-                if (!variables.isEmpty()) {
-                    segments.add(new Composite(List.of(VARIABLE.split(parts[i], -1)), variables));
-                    parts[i] = "{" + variables.get(0) + "}";
-                }
-            }
-            return new Route(method, template, handler, String.join("/", parts), segments);
-        }
-
-        int literalLength() {
-            return segments.stream()
-                    .flatMap(segment -> segment.literals().stream())
-                    .mapToInt(String::length)
-                    .sum();
-        }
-
-        /** Returns this route's parameters extracted from the decoded segment values, or null if they don't fit. */
-        @Nullable
-        Map<String, String> match(List<String> decodedSegments) {
-            Map<String, String> values = new HashMap<>();
-            for (int i = 0; i < segments.size(); i++) {
-                Composite segment = segments.get(i);
-                String[] split = segment.split(decodedSegments.get(i));
-                if (split == null) {
-                    return null;
-                }
-                for (int j = 0; j < split.length; j++) {
-                    values.put(segment.variables().get(j), split[j]);
-                }
-            }
-            return values;
-        }
+    private static String routingTemplate(String template) {
+        return SEGMENT.matcher(template).replaceAll("{$1}");
     }
 
     /** The literals around and between a segment's variables, e.g. {@code ["", ".", ""]} for {@code {id}.{format}}. */
@@ -157,4 +121,6 @@ final class CompositePathSegments {
             return values;
         }
     }
+
+    private CompositePathSegments() {}
 }

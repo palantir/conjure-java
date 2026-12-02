@@ -18,7 +18,7 @@ package com.palantir.conjure.java.undertow.runtime;
 
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSet;
-import com.google.common.collect.Multimaps;
+import com.google.common.collect.ImmutableSetMultimap;
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import com.palantir.conjure.java.undertow.lib.Endpoint;
 import com.palantir.conjure.java.undertow.lib.UndertowRuntime;
@@ -57,13 +57,11 @@ public final class ConjureHandler implements HttpHandler {
                 // The method may be valid for another handlers, the
                 // fallback handler will be used instead of 405 status.
                 .setInvalidMethodHandler(null);
-        CompositePathSegments routes = new CompositePathSegments();
-        endpoints.forEach(endpoint -> routes.add(endpoint.method(), endpoint.template(), endpoint.handler()));
-        registerSyntheticEndpoints(routes, endpoints);
-        routes.register(routingHandler, fallback);
+        endpoints.forEach(this::register);
+        registerSyntheticEndpoints(routingHandler, endpoints);
     }
 
-    private static List<Endpoint> applyHeadEndpoints(CompositePathSegments routes, List<Endpoint> endpoints) {
+    private static List<Endpoint> applyHeadEndpoints(RoutingHandler routingHandler, List<Endpoint> endpoints) {
         List<Endpoint> result = new ArrayList<>(endpoints.size());
         for (Endpoint endpoint : endpoints) {
             result.add(endpoint);
@@ -71,30 +69,28 @@ public final class ConjureHandler implements HttpHandler {
                 Endpoint headEndpoint =
                         Endpoint.builder().from(endpoint).method(Methods.HEAD).build();
                 result.add(headEndpoint);
-                routes.add(headEndpoint.method(), headEndpoint.template(), headEndpoint.handler());
+                routingHandler.add(headEndpoint.method(), headEndpoint.template(), headEndpoint.handler());
             }
         }
         return result;
     }
 
-    private static void registerSyntheticEndpoints(CompositePathSegments routes, List<Endpoint> endpoints) {
-        List<Endpoint> updatedEndpoints = applyHeadEndpoints(routes, endpoints);
-        registerOptionsEndpoints(routes, updatedEndpoints);
+    private static void registerSyntheticEndpoints(RoutingHandler routingHandler, List<Endpoint> endpoints) {
+        List<Endpoint> updatedEndpoints = applyHeadEndpoints(routingHandler, endpoints);
+        registerOptionsEndpoints(routingHandler, updatedEndpoints);
     }
 
-    private static void registerOptionsEndpoints(CompositePathSegments routes, List<Endpoint> endpoints) {
-        Multimaps.index(endpoints, endpoint -> normalizeTemplate(endpoint.template()))
+    private static void registerOptionsEndpoints(RoutingHandler routingHandler, List<Endpoint> endpoints) {
+        endpoints.stream()
+                .collect(ImmutableSetMultimap.toImmutableSetMultimap(
+                        endpoint -> normalizeTemplate(endpoint.template()), Endpoint::method))
                 .asMap()
-                .values()
-                .forEach(group -> {
-                    ImmutableSet<HttpString> methods =
-                            group.stream().map(Endpoint::method).collect(ImmutableSet.toImmutableSet());
+                .forEach((normalizedPath, methods) -> {
                     if (!methods.contains(Methods.OPTIONS)) {
-                        // Register a real template from the group so each parameter keeps a distinct name
-                        routes.add(
+                        routingHandler.add(
                                 Methods.OPTIONS,
-                                group.iterator().next().template(),
-                                new WebSecurityHandler(new OptionsHandler(methods)));
+                                normalizedPath,
+                                new WebSecurityHandler(new OptionsHandler(ImmutableSet.copyOf(methods))));
                     }
                 });
     }
@@ -102,6 +98,10 @@ public final class ConjureHandler implements HttpHandler {
     @Override
     public void handleRequest(HttpServerExchange exchange) throws Exception {
         routingHandler.handleRequest(exchange);
+    }
+
+    private void register(Endpoint endpoint) {
+        routingHandler.add(endpoint.method(), endpoint.template(), endpoint.handler());
     }
 
     public static Builder builder() {
@@ -204,6 +204,7 @@ public final class ConjureHandler implements HttpHandler {
                     .addAll(serviceEndpoints)
                     .build();
             checkOverlappingPaths(allEndpoints);
+            CompositePathSegments.checkCollisions(allEndpoints);
 
             ImmutableList<EndpointHandlerWrapper> wrappers = ImmutableList.<EndpointHandlerWrapper>builder()
                     .add(
@@ -248,7 +249,7 @@ public final class ConjureHandler implements HttpHandler {
             return new ConjureHandler(
                     fallback,
                     allEndpoints.stream()
-                            .map(endpoint -> wrap(endpoint, wrappers))
+                            .map(endpoint -> wrap(CompositePathSegments.route(endpoint, fallback), wrappers))
                             .collect(ImmutableList.toImmutableList()));
         }
 
