@@ -994,6 +994,13 @@ public final class UnionGenerator {
                                     options.sealedUnions() ? Modifier.PUBLIC : Modifier.PRIVATE,
                                     Modifier.STATIC,
                                     Modifier.FINAL)
+                            // Annotation processors use the wire name to discover known union variants.
+                            .addAnnotation(AnnotationSpec.builder(JsonTypeName.class)
+                                    .addMember(
+                                            "value",
+                                            "$S",
+                                            memberTypeDef.getFieldName().get())
+                                    .build())
                             .addFields(fields)
                             .addMethods(generateWrapperConstructors(
                                     wrapperClass,
@@ -1028,11 +1035,6 @@ public final class UnionGenerator {
                         typeBuilder.addAnnotation(typeFirstAnnotation());
                         typeBuilder.addAnnotation(JsonDeserialize.class);
                         typeBuilder.addAnnotation(JsonSerialize.class);
-                    } else {
-                        // Legacy wrappers are registered through @JsonSubTypes entries that rely on this name.
-                        typeBuilder.addAnnotation(AnnotationSpec.builder(JsonTypeName.class)
-                                .addMember("value", "$S", memberTypeDef.getFieldName())
-                                .build());
                     }
 
                     if (!options.sealedUnions() || (options.sealedUnions() && options.sealedUnionVisitors())) {

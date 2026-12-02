@@ -26,6 +26,7 @@ import allexamples.com.palantir.product.EmptyUnionTypeExample.Visitor;
 import allexamples.com.palantir.product.Union;
 import allexamples.com.palantir.product.UnionTypeExample;
 import allexamples.com.palantir.product.UnionWithUnknownString;
+import com.fasterxml.jackson.annotation.JsonTypeName;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.palantir.conjure.java.serialization.ObjectMappers;
 import com.palantir.logsafe.SafeArg;
@@ -45,6 +46,7 @@ import java.util.function.Function;
 import org.assertj.core.api.Fail;
 import org.junit.jupiter.api.Test;
 import sealedunions.com.palantir.product.SimpleUnion;
+import sealedunions.com.palantir.product.UnionReservedNames;
 
 class UnionTests {
 
@@ -216,6 +218,15 @@ class UnionTests {
                 .isInstanceOf(SafeIllegalArgumentException.class)
                 .hasLogMessage("Unknown variant of the 'SimpleUnion' union")
                 .hasExactlyArgs(SafeArg.of("unknownType", "abc"));
+    }
+
+    @Test
+    void sealedUnionTypeNamesDistinguishKnownVariantsFromTheFallback() {
+        assertThat(UnionReservedNames.Unknown_.class.getDeclaredAnnotation(JsonTypeName.class))
+                .extracting(JsonTypeName::value)
+                .isEqualTo("unknown");
+        assertThat(UnionReservedNames.Unknown.class.getDeclaredAnnotation(JsonTypeName.class))
+                .isNull();
     }
 
     @Test
