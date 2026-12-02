@@ -69,8 +69,7 @@ The recommended way to use conjure-java is via a build tool like [gradle-conjure
 * `deprecated-for-removal`: For endpoint definitions that [are marked deprecated](https://github.com/palantir/conjure/blob/master/docs/spec/conjure_definitions.md#endpointdefinition), indicates that the endpoint will be removed in a future release. This has the effect of Java code being generated with an `@Deprecated(forRemoval = true)` annotation on the endpoint method in the Dialogue service interface.
 * `server-reject-unknown-union-variants`: Rejects unknown Conjure union variants in Undertow JSON, CBOR, and Smile
   request bodies, including nested unions. `Conjure:UnknownUnionVariant` (HTTP 400) includes the `unionType` and, for
-  discriminators up to 128 characters, the `unknownVariant` error parameters. Regenerate referenced union types with
-  a generator version supporting this tag to enable validation throughout the request body.
+  discriminators up to 128 characters, the `unknownVariant` error parameters.
 
 #### Endpoint Argument Tags
 
