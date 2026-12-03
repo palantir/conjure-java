@@ -44,11 +44,11 @@ com.palantir.conjure:conjure-api-objects:4.57.0 (3 constraints: a827c123)
 
 com.palantir.conjure:conjure-generator-common:4.57.0 (2 constraints: 0b14fe83)
 
-com.palantir.conjure.java.api:errors:2.83.0 (10 constraints: 89b9f87c)
+com.palantir.conjure.java.api:errors:2.84.0 (10 constraints: 8bb9ca80)
 
-com.palantir.conjure.java.api:service-config:2.83.0 (6 constraints: 446644df)
+com.palantir.conjure.java.api:service-config:2.84.0 (6 constraints: 45665ce0)
 
-com.palantir.conjure.java.api:ssl-config:2.83.0 (5 constraints: bf4f0331)
+com.palantir.conjure.java.api:ssl-config:2.84.0 (5 constraints: c14f7b32)
 
 com.palantir.conjure.java.runtime:client-config:8.51.0 (6 constraints: ae6b6029)
 
@@ -84,21 +84,21 @@ com.palantir.refreshable:refreshable:2.20.0 (3 constraints: 2934eaf5)
 
 com.palantir.ri:resource-identifier:2.27.0 (3 constraints: 5d25a44e)
 
-com.palantir.safe-logging:logger:3.22.0 (23 constraints: f29ad399)
+com.palantir.safe-logging:logger:3.22.0 (23 constraints: f39a239e)
 
 com.palantir.safe-logging:logger-slf4j:3.22.0 (1 constraints: 320e9150)
 
 com.palantir.safe-logging:logger-spi:3.22.0 (2 constraints: 731e78b0)
 
-com.palantir.safe-logging:preconditions:3.22.0 (31 constraints: ca1d2f18)
+com.palantir.safe-logging:preconditions:3.22.0 (31 constraints: cd1d9228)
 
-com.palantir.safe-logging:safe-logging:3.22.0 (28 constraints: a9f04028)
+com.palantir.safe-logging:safe-logging:3.22.0 (28 constraints: abf05c32)
 
 com.palantir.safethreadlocalrandom:safe-thread-local-random:0.16.0 (1 constraints: 690f1b86)
 
 com.palantir.syntactic-paths:syntactic-paths:0.25.0 (2 constraints: f8132382)
 
-com.palantir.tokens:auth-tokens:4.14.0 (5 constraints: 635461a1)
+com.palantir.tokens:auth-tokens:4.14.0 (5 constraints: 64540fa2)
 
 com.palantir.tracing:tracing:6.43.0 (8 constraints: 797ee715)
 
@@ -232,7 +232,7 @@ com.netflix.feign:feign-jackson:8.18.0 (1 constraints: c718909e)
 
 com.palantir.conjure:conjure-core:4.57.0 (1 constraints: 4205603b)
 
-com.palantir.conjure.java.api:test-utils:2.83.0 (1 constraints: 3f05543b)
+com.palantir.conjure.java.api:test-utils:2.84.0 (1 constraints: 4005573b)
 
 com.palantir.conjure.java.runtime:conjure-java-annotations:8.51.0 (1 constraints: c4188b9e)
 
