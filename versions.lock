@@ -44,11 +44,11 @@ com.palantir.conjure:conjure-api-objects:4.57.0 (3 constraints: a827c123)
 
 com.palantir.conjure:conjure-generator-common:4.57.0 (2 constraints: 0b14fe83)
 
-com.palantir.conjure.java.api:errors:2.84.0 (10 constraints: 8fb97485)
+com.palantir.conjure.java.api:errors:2.84.0 (10 constraints: 93b99686)
 
-com.palantir.conjure.java.api:service-config:2.84.0 (6 constraints: 4766d5e1)
+com.palantir.conjure.java.api:service-config:2.84.0 (6 constraints: 4a6668e2)
 
-com.palantir.conjure.java.api:ssl-config:2.84.0 (5 constraints: c34f1633)
+com.palantir.conjure.java.api:ssl-config:2.84.0 (5 constraints: c44f1933)
 
 com.palantir.conjure.java.runtime:client-config:8.52.0 (6 constraints: b16b012c)
 
@@ -58,21 +58,21 @@ com.palantir.conjure.java.runtime:conjure-java-jackson-serialization:8.52.0 (4 c
 
 com.palantir.conjure.java.runtime:keystores:8.52.0 (3 constraints: 192a705e)
 
-com.palantir.deadlines:deadlines:0.32.0 (2 constraints: 9c14d2ab)
+com.palantir.deadlines:deadlines:0.32.0 (2 constraints: 9d14d5ab)
 
-com.palantir.dialogue:dialogue-apache-hc5-client:6.59.0 (2 constraints: 88290a03)
+com.palantir.dialogue:dialogue-apache-hc5-client:6.60.0 (2 constraints: 8029f302)
 
-com.palantir.dialogue:dialogue-blocking-channels:6.59.0 (2 constraints: e723dfb4)
+com.palantir.dialogue:dialogue-blocking-channels:6.60.0 (2 constraints: d72341b3)
 
-com.palantir.dialogue:dialogue-clients:6.59.0 (1 constraints: 4605723b)
+com.palantir.dialogue:dialogue-clients:6.60.0 (1 constraints: 3e055b3b)
 
-com.palantir.dialogue:dialogue-core:6.59.0 (3 constraints: 8f3d2ae5)
+com.palantir.dialogue:dialogue-core:6.60.0 (3 constraints: 7f3d7ce3)
 
-com.palantir.dialogue:dialogue-futures:6.59.0 (3 constraints: e33313c2)
+com.palantir.dialogue:dialogue-futures:6.60.0 (3 constraints: cb3386bd)
 
-com.palantir.dialogue:dialogue-serde:6.59.0 (3 constraints: cd2e23a7)
+com.palantir.dialogue:dialogue-serde:6.60.0 (3 constraints: bd2e4da3)
 
-com.palantir.dialogue:dialogue-target:6.59.0 (7 constraints: 2279f7c7)
+com.palantir.dialogue:dialogue-target:6.60.0 (7 constraints: f2787dae)
 
 com.palantir.goethe:goethe:0.32.0 (1 constraints: 3705313b)
 
