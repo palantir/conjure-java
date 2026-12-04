@@ -19,10 +19,12 @@ package com.palantir.conjure.java.undertow.runtime;
 import com.google.common.collect.ListMultimap;
 import com.google.common.collect.MultimapBuilder;
 import com.google.common.collect.Multimaps;
+import io.undertow.UndertowOptions;
 import io.undertow.server.HttpHandler;
 import io.undertow.server.RoutingHandler;
 import io.undertow.util.HttpString;
 import io.undertow.util.PathTemplateMatch;
+import io.undertow.util.URLUtils;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -59,28 +61,32 @@ final class CompositePathSegments {
             }
             // Most specific first, so e.g. {id}.json is tried before {id}
             group.sort(Comparator.comparingInt(Route::literalLength).reversed());
-            HttpHandler dispatcher = exchange -> {
+            routingHandler.add(first.method(), first.routingTemplate(), exchange -> {
                 Map<String, String> params =
                         exchange.getAttachment(PathTemplateMatch.ATTACHMENT_KEY).getParameters();
+                // Match on decoded copies, leaving the request untouched until a route fits
+                boolean encoded = !exchange.getConnection().getUndertowOptions().get(UndertowOptions.DECODE_URL, true);
                 List<String> values = IntStream.range(0, first.segments().size())
-                        .mapToObj(i -> params.remove("_" + i))
+                        .mapToObj(i -> params.get("_" + i))
+                        .map(value ->
+                                encoded ? URLUtils.decode(value, "UTF-8", true, false, new StringBuilder()) : value)
                         .toList();
                 for (Route route : group) {
                     Map<String, String> matched = route.match(values);
                     if (matched != null) {
-                        params.putAll(matched);
-                        route.handler().handleRequest(exchange);
+                        // Decode the request as the route's own decoding handler would (which then skips decoding)
+                        GlobRetainingDecodingHandler.decoding(first.routingTemplate(), decoded -> {
+                                    IntStream.range(0, values.size()).forEach(i -> params.remove("_" + i));
+                                    params.putAll(matched);
+                                    route.handler().handleRequest(decoded);
+                                })
+                                .handleRequest(exchange);
                         return;
                     }
                 }
                 // Treat values that don't fit any route as an unmatched route
                 fallback.handleRequest(exchange);
-            };
-            // Decode before matching, as each route's own decoding handler would; that handler then skips decoding
-            routingHandler.add(
-                    first.method(),
-                    first.routingTemplate(),
-                    GlobRetainingDecodingHandler.decoding(first.routingTemplate(), dispatcher));
+            });
         }
     }
 

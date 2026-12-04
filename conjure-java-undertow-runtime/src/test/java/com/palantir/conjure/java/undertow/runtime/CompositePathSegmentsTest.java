@@ -65,7 +65,20 @@ public final class CompositePathSegmentsTest {
                                 endpoint("/files/{id}.png", 201),
                                 endpoint("/files/{id}.json", 202),
                                 endpoint("/files/{id}", 203),
-                                endpoint("/mid/{a}.json/{b}", 200)))
+                                endpoint("/mid/{a}.json/{b}", 200),
+                                endpoint("/fallback/{id}.png", 200)))
+                        .fallback(ConjureHandler.builder()
+                                .services(EndpointService.of(Endpoint.builder()
+                                        .method(Methods.GET)
+                                        .template("/fallback/{id}")
+                                        .serviceName("FallbackService")
+                                        .name("fallback")
+                                        .handler(exchange -> exchange.getResponseSender()
+                                                .send(exchange.getAttachment(PathTemplateMatch.ATTACHMENT_KEY)
+                                                        .getParameters()
+                                                        .get("id")))
+                                        .build()))
+                                .build())
                         .build())
                 .build();
         server.start();
@@ -97,6 +110,11 @@ public final class CompositePathSegmentsTest {
     public void matchesDecodedValues() throws IOException {
         // An encoded literal (%2E), slash and non-ASCII character, each decoded exactly once
         assertThat(body("/tiles/%C3%A9%2Fx%2Epng")).isEqualTo("é/x|png");
+    }
+
+    @Test
+    public void unmatchedCompositeSegmentFallsThroughStillEncoded() throws IOException {
+        assertThat(body("/fallback/a%2Fb.txt")).isEqualTo("a/b.txt");
     }
 
     @Test
