@@ -108,8 +108,10 @@ public final class CompositePathSegmentsTest {
 
     @Test
     public void matchesDecodedValues() throws IOException {
-        // An encoded literal (%2E), slash and non-ASCII character, each decoded exactly once
+        // An encoded literal (%2E), slash and non-ASCII character
         assertThat(body("/tiles/%C3%A9%2Fx%2Epng")).isEqualTo("é/x|png");
+        // Decoded exactly once: %252F would become / if decoded twice
+        assertThat(body("/tiles/a%252Fb.png")).isEqualTo("a%2Fb|png");
     }
 
     @Test
