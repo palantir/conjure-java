@@ -25,12 +25,14 @@ import java.util.Optional;
 
 final class GlobRetainingDecodingHandler implements HttpHandler {
 
-    static final EndpointHandlerWrapper WRAPPER = endpoint -> {
-        URLDecodingHandler decodingHandler = new URLDecodingHandler(endpoint.handler(), "UTF-8");
-        return endpoint.template().endsWith("/*")
-                ? Optional.of(new GlobRetainingDecodingHandler(decodingHandler))
-                : Optional.of(decodingHandler);
-    };
+    static final EndpointHandlerWrapper WRAPPER =
+            endpoint -> Optional.of(decoding(endpoint.template(), endpoint.handler()));
+
+    /** URL-decodes path parameters before {@code next}, retaining the encoded glob value of a template ending in /*. */
+    static HttpHandler decoding(String template, HttpHandler next) {
+        URLDecodingHandler decodingHandler = new URLDecodingHandler(next, "UTF-8");
+        return template.endsWith("/*") ? new GlobRetainingDecodingHandler(decodingHandler) : decodingHandler;
+    }
 
     private final URLDecodingHandler next;
 

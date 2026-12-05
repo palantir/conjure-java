@@ -23,12 +23,12 @@ import com.palantir.conjure.java.undertow.annotations.HttpMethod;
 import com.palantir.conjure.java.undertow.processor.ErrorContext;
 import com.palantir.conjure.java.undertow.processor.data.ParameterTypeVisitors.IsAuthVisitor;
 import com.palantir.logsafe.SafeArg;
-import io.undertow.util.PathTemplate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.VariableElement;
@@ -40,6 +40,8 @@ import javax.lang.model.util.Types;
 
 public final class EndpointDefinitions {
 
+    // Also matches parameters within a segment, e.g. {id}.{format}
+    private static final Pattern PATH_VARIABLE = Pattern.compile("\\{([^{}]+)}");
     private static final Function<ParameterType, Boolean> IS_PATH_PARAMETER =
             ParameterTypes.cases().path_(true).otherwise_(false);
     private static final Function<ParameterType, Boolean> IS_PATH_MULTI_PARAMETER =
@@ -124,7 +126,11 @@ public final class EndpointDefinitions {
             path = HttpPath.of(pathString.substring(0, pathString.length() - expectedEnd.length()) + "/*");
         }
 
-        Set<String> expectedPathParams = PathTemplate.create(path.path()).getParameterNames();
+        Set<String> expectedPathParams = PATH_VARIABLE
+                .matcher(path.path())
+                .results()
+                .map(result -> result.group(1))
+                .collect(Collectors.toUnmodifiableSet());
         Set<String> actualPathParams = argumentDefinitions.stream()
                 .filter(argument -> IS_PATH_PARAMETER.apply(argument.paramType()))
                 .map(argument -> argument.argName().get())

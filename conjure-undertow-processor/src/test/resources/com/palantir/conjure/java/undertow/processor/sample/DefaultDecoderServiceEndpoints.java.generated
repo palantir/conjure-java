@@ -52,7 +52,8 @@ public final class DefaultDecoderServiceEndpoints implements UndertowService {
                 new QueryParamEndpoint(runtime, delegate),
                 new FormParamEndpoint(runtime, delegate),
                 new HeadersEndpoint(runtime, delegate),
-                new PathParamEndpoint(runtime, delegate));
+                new PathParamEndpoint(runtime, delegate),
+                new CompositePathParamEndpoint(runtime, delegate));
     }
 
     private static final class QueryParamEndpoint implements HttpHandler, Endpoint, ReturnValueWriter<String> {
@@ -679,6 +680,66 @@ public final class DefaultDecoderServiceEndpoints implements UndertowService {
         @Override
         public String name() {
             return "pathParam";
+        }
+
+        @Override
+        public HttpHandler handler() {
+            return this;
+        }
+    }
+
+    private static final class CompositePathParamEndpoint implements HttpHandler, Endpoint, ReturnValueWriter<String> {
+        private final UndertowRuntime runtime;
+
+        private final DefaultDecoderService delegate;
+
+        private final Deserializer<String> idDeserializer;
+
+        private final Deserializer<String> formatDeserializer;
+
+        private final Serializer<String> compositePathParamSerializer;
+
+        CompositePathParamEndpoint(UndertowRuntime runtime, DefaultDecoderService delegate) {
+            this.runtime = runtime;
+            this.delegate = delegate;
+            this.idDeserializer =
+                    new PathParamDeserializer<>("id", ParamDecoders.stringParamDecoder(runtime.plainSerDe()));
+            this.formatDeserializer =
+                    new PathParamDeserializer<>("format", ParamDecoders.stringParamDecoder(runtime.plainSerDe()));
+            this.compositePathParamSerializer =
+                    DefaultSerDe.INSTANCE.serializer(TypeMarker.of(String.class), runtime, this);
+        }
+
+        @Override
+        public void handleRequest(HttpServerExchange exchange) throws Exception {
+            String id = this.idDeserializer.deserialize(exchange);
+            String format = this.formatDeserializer.deserialize(exchange);
+            write(this.delegate.compositePathParam(id, format), exchange);
+        }
+
+        @Override
+        public void write(String returnValue, HttpServerExchange exchange) throws IOException {
+            this.compositePathParamSerializer.serialize(returnValue, exchange);
+        }
+
+        @Override
+        public HttpString method() {
+            return Methods.GET;
+        }
+
+        @Override
+        public String template() {
+            return "/compositePathParam/{id}.{format}";
+        }
+
+        @Override
+        public String serviceName() {
+            return "DefaultDecoderService";
+        }
+
+        @Override
+        public String name() {
+            return "compositePathParam";
         }
 
         @Override
