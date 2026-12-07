@@ -44,6 +44,7 @@ import io.undertow.server.HttpServerExchange;
 import io.undertow.util.HeaderMap;
 import io.undertow.util.Headers;
 import io.undertow.util.HttpString;
+import io.undertow.util.StatusCodes;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.time.temporal.ChronoUnit;
@@ -360,12 +361,16 @@ public enum ConjureExceptions implements ExceptionHandler {
         return false;
     }
 
+    static boolean isDebugOnlyStatus(int code) {
+        return code == StatusCodes.UNAUTHORIZED || code == StatusCodes.NOT_FOUND;
+    }
+
     private static void log(
             ServiceException serviceException,
             Throwable throwableToLog,
             boolean isUsingJsonSerializationForParameters) {
         int code = serviceException.getErrorType().httpErrorCode();
-        if (code == 401) {
+        if (isDebugOnlyStatus(code)) {
             if (log.isDebugEnabled()) {
                 log.debug(
                         "Error handling request",
@@ -393,7 +398,7 @@ public enum ConjureExceptions implements ExceptionHandler {
 
     private static void log(CheckedServiceException checkedServiceException) {
         int code = checkedServiceException.getErrorType().httpErrorCode();
-        if (code == 401) {
+        if (isDebugOnlyStatus(code)) {
             if (log.isDebugEnabled()) {
                 log.debug(
                         "Error handling request",
@@ -422,7 +427,7 @@ public enum ConjureExceptions implements ExceptionHandler {
 
     private static void log(EndpointServiceException endpointServiceException) {
         int code = endpointServiceException.getErrorType().httpErrorCode();
-        if (code == 401) {
+        if (isDebugOnlyStatus(code)) {
             if (log.isDebugEnabled()) {
                 log.debug(
                         "Error handling request",

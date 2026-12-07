@@ -68,6 +68,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -95,15 +96,19 @@ public final class ConjureExceptionHandlerTest {
         server.stop();
     }
 
-    @Test
-    public void handlesServiceException() throws IOException {
-        exception = new ServiceException(ErrorType.CONFLICT, SafeArg.of("foo", "bar"));
+    @ParameterizedTest
+    @CsvSource({"CONFLICT, false", "UNAUTHORIZED, true", "NOT_FOUND, true"})
+    public void handlesServiceException(Code code, boolean debugOnly) throws IOException {
+        ErrorType errorType = ErrorType.create(code, "Test:ErrorName");
+        exception = new ServiceException(errorType, SafeArg.of("foo", "bar"));
         HttpURLConnection connection = execute();
 
-        assertThat(connection.getResponseCode()).isEqualTo(ErrorType.CONFLICT.httpErrorCode());
+        assertThat(connection.getResponseCode()).isEqualTo(errorType.httpErrorCode());
         assertThat(getErrorBody(connection))
-                .contains("{\"errorCode\":\"CONFLICT\"")
+                .contains("{\"errorCode\":\"" + code + "\"")
                 .contains("\"parameters\":{\"foo\":\"bar\"}}");
+        assertThat(ConjureExceptions.isDebugOnlyStatus(errorType.httpErrorCode()))
+                .isEqualTo(debugOnly);
     }
 
     @Test
