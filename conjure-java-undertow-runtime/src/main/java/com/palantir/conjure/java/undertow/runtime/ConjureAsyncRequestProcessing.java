@@ -33,6 +33,7 @@ import io.undertow.server.ExchangeCompletionListener;
 import io.undertow.server.HttpHandler;
 import io.undertow.server.HttpServerExchange;
 import io.undertow.util.AttachmentKey;
+import io.undertow.util.SameThreadExecutor;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.concurrent.CancellationException;
@@ -60,7 +61,8 @@ import org.xnio.XnioExecutor;
  * {@link java.util.concurrent.ScheduledExecutorService} would congest the executor and fail to execute other scheduled
  * work at the expected time. We use {@link HttpServerExchange#dispatch(HttpHandler)} to put work onto the server task
  * pool where it is executed as similarly as possible to synchronous conjure endpoints to avoid behavior differences
- * between the two.
+ * between the two. Registering the callback is cheap, so it runs on the thread that invoked the endpoint once the
+ * handler chain has returned, and only the response is dispatched to the server task pool.
  */
 final class ConjureAsyncRequestProcessing implements AsyncRequestProcessing {
 
@@ -166,27 +168,33 @@ final class ConjureAsyncRequestProcessing implements AsyncRequestProcessing {
         //    the endpoint HttpHandler returns. See Connectors.executeRootHandler for more information.
         // 2. Avoids racing completion with the current handler chain. The dispatched task will be executed
         //    after this Endpoints HttpHandler returns. Otherwise an unlucky future could race
-        //    HttpServerExchange.isInCall transitioning from true -> false, causing hte dispatch task not
+        //    HttpServerExchange.isInCall transitioning from true -> false, causing the dispatch task not
         //    to execute.
+        // The registration task only adds a callback, so it runs on the current thread once the handler chain
+        // returns rather than being handed to the server task pool. The callbacks themselves are invoked
+        // after isInCall is false, so they dispatch the response to the server task pool.
         DeferredTracer tracer = new DeferredTracer("Undertow: Async Result");
-        exchange.dispatch(() -> Futures.addCallback(
-                future,
-                new FutureCallback<T>() {
-                    @Override
-                    public void onSuccess(@Nullable T result) {
-                        exchange.dispatch(
-                                wrapCallback(_serverExchange -> returnValueWriter.write(result, exchange), tracer));
-                    }
+        exchange.dispatch(
+                SameThreadExecutor.INSTANCE,
+                () -> Futures.addCallback(
+                        future,
+                        new FutureCallback<T>() {
+                            @Override
+                            public void onSuccess(@Nullable T result) {
+                                exchange.dispatch(wrapCallback(
+                                        _serverExchange -> returnValueWriter.write(result, exchange), tracer));
+                            }
 
-                    @Override
-                    public void onFailure(Throwable throwable) {
-                        exchange.dispatch(wrapCallback(
-                                serverExchange -> exceptionHandler.handle(
-                                        serverExchange, getThrowable(serverExchange, throwable, requestAsyncTimeout)),
-                                tracer));
-                    }
-                },
-                DIRECT_EXECUTOR));
+                            @Override
+                            public void onFailure(Throwable throwable) {
+                                exchange.dispatch(wrapCallback(
+                                        serverExchange -> exceptionHandler.handle(
+                                                serverExchange,
+                                                getThrowable(serverExchange, throwable, requestAsyncTimeout)),
+                                        tracer));
+                            }
+                        },
+                        DIRECT_EXECUTOR));
     }
 
     /**
