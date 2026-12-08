@@ -266,7 +266,7 @@ public final class UndertowServiceEteTest extends TestBase {
                 postNotNullBody("application/json", "\"Hello, World!\"".getBytes(StandardCharsets.UTF_8));
         assertThat(connection.getResponseCode()).isEqualTo(200);
         assertThat(connection.getHeaderField(HttpHeaders.ACCEPT))
-                .isEqualTo("application/json, application/x-jackson-smile, application/cbor");
+                .isEqualTo("application/json, application/x-jackson-smile");
         connection.getInputStream().close();
     }
 
@@ -287,7 +287,7 @@ public final class UndertowServiceEteTest extends TestBase {
         HttpURLConnection connection = postNotNullBody("text/plain", "Hello, World!".getBytes(StandardCharsets.UTF_8));
         assertThat(connection.getResponseCode()).isEqualTo(415);
         assertThat(connection.getHeaderField(HttpHeaders.ACCEPT))
-                .isEqualTo("application/json, application/x-jackson-smile, application/cbor");
+                .isEqualTo("application/json, application/x-jackson-smile");
         connection.getErrorStream().close();
     }
 

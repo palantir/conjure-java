@@ -35,6 +35,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 public class ConjureBodySerDeTest {
 
     private static final TypeMarker<String> TYPE = new TypeMarker<String>() {};
+    private static final String SMILE = "application/x-jackson-smile";
+    private static final String CBOR = "application/cbor";
 
     @Test
     public void testRequestContentType() throws IOException {
@@ -51,24 +53,24 @@ public class ConjureBodySerDeTest {
     @Test
     public void testRequestDefaultContentType_advertisesAcceptedRequestContentTypes() throws IOException {
         Encoding json = new StubEncoding("application/json");
-        Encoding plain = new StubEncoding("text/plain");
+        Encoding plain = new StubEncoding(SMILE);
 
         HttpServerExchange exchange = HttpServerExchanges.createStub();
         exchange.getRequestHeaders().put(Headers.CONTENT_TYPE, "application/json");
         exchange.getRequestHeaders().put(Headers.ACCEPT, "text/plain, application/json");
-        BodySerDe serializers = new ConjureBodySerDe(ImmutableList.of(json, plain, new StubEncoding("text/plain")));
+        BodySerDe serializers = new ConjureBodySerDe(ImmutableList.of(json, plain, new StubEncoding(SMILE)));
         assertThat(serializers.deserializer(TYPE).deserialize(exchange)).isEqualTo(json.getContentType());
-        assertThat(exchange.getResponseHeaders().get(Headers.ACCEPT)).containsExactly("application/json, text/plain");
+        assertThat(exchange.getResponseHeaders().get(Headers.ACCEPT)).containsExactly("application/json, " + SMILE);
     }
 
     @Test
     public void testRequestDefaultContentType_noAccept_advertises() throws IOException {
         HttpServerExchange exchange = HttpServerExchanges.createStub();
         exchange.getRequestHeaders().put(Headers.CONTENT_TYPE, "application/json");
-        BodySerDe serializers = new ConjureBodySerDe(
-                ImmutableList.of(new StubEncoding("application/json"), new StubEncoding("text/plain")));
+        BodySerDe serializers =
+                new ConjureBodySerDe(ImmutableList.of(new StubEncoding("application/json"), new StubEncoding(SMILE)));
         serializers.deserializer(TYPE).deserialize(exchange);
-        assertThat(exchange.getResponseHeaders().get(Headers.ACCEPT)).containsExactly("application/json, text/plain");
+        assertThat(exchange.getResponseHeaders().get(Headers.ACCEPT)).containsExactly("application/json, " + SMILE);
     }
 
     @Test
@@ -76,8 +78,8 @@ public class ConjureBodySerDeTest {
         HttpServerExchange exchange = HttpServerExchanges.createStub();
         exchange.getRequestHeaders().put(Headers.CONTENT_TYPE, "application/json");
         exchange.getRequestHeaders().put(Headers.ACCEPT, "application/json");
-        BodySerDe serializers = new ConjureBodySerDe(
-                ImmutableList.of(new StubEncoding("application/json"), new StubEncoding("text/plain")));
+        BodySerDe serializers =
+                new ConjureBodySerDe(ImmutableList.of(new StubEncoding("application/json"), new StubEncoding(SMILE)));
         serializers.deserializer(TYPE).deserialize(exchange);
         assertThat(exchange.getResponseHeaders().contains(Headers.ACCEPT)).isFalse();
     }
@@ -95,10 +97,10 @@ public class ConjureBodySerDeTest {
         HttpServerExchange exchange = HttpServerExchanges.createStub();
         exchange.getRequestHeaders().put(Headers.CONTENT_TYPE, "application/json");
         exchange.getRequestHeaders().put(Headers.ACCEPT, accept);
-        BodySerDe serializers = new ConjureBodySerDe(
-                ImmutableList.of(new StubEncoding("application/json"), new StubEncoding("text/plain")));
+        BodySerDe serializers =
+                new ConjureBodySerDe(ImmutableList.of(new StubEncoding("application/json"), new StubEncoding(SMILE)));
         serializers.deserializer(TYPE).deserialize(exchange);
-        assertThat(exchange.getResponseHeaders().get(Headers.ACCEPT)).containsExactly("application/json, text/plain");
+        assertThat(exchange.getResponseHeaders().get(Headers.ACCEPT)).containsExactly("application/json, " + SMILE);
     }
 
     @ParameterizedTest
@@ -122,18 +124,18 @@ public class ConjureBodySerDeTest {
     public void testRequestJsonNotFirstEncoding_advertises() throws IOException {
         HttpServerExchange exchange = HttpServerExchanges.createStub();
         exchange.getRequestHeaders().put(Headers.CONTENT_TYPE, "application/json");
-        BodySerDe serializers = new ConjureBodySerDe(
-                ImmutableList.of(new StubEncoding("text/plain"), new StubEncoding("application/json")));
+        BodySerDe serializers =
+                new ConjureBodySerDe(ImmutableList.of(new StubEncoding(SMILE), new StubEncoding("application/json")));
         serializers.deserializer(TYPE).deserialize(exchange);
-        assertThat(exchange.getResponseHeaders().get(Headers.ACCEPT)).containsExactly("text/plain, application/json");
+        assertThat(exchange.getResponseHeaders().get(Headers.ACCEPT)).containsExactly(SMILE + ", application/json");
     }
 
     @Test
     public void testRequestFirstEncodingNotJson_doesNotAdvertise() throws IOException {
         HttpServerExchange exchange = HttpServerExchanges.createStub();
-        exchange.getRequestHeaders().put(Headers.CONTENT_TYPE, "text/plain");
-        BodySerDe serializers = new ConjureBodySerDe(
-                ImmutableList.of(new StubEncoding("text/plain"), new StubEncoding("application/json")));
+        exchange.getRequestHeaders().put(Headers.CONTENT_TYPE, SMILE);
+        BodySerDe serializers =
+                new ConjureBodySerDe(ImmutableList.of(new StubEncoding(SMILE), new StubEncoding("application/json")));
         serializers.deserializer(TYPE).deserialize(exchange);
         assertThat(exchange.getResponseHeaders().contains(Headers.ACCEPT)).isFalse();
     }
@@ -149,9 +151,9 @@ public class ConjureBodySerDeTest {
     @Test
     public void testRequestNonDefaultContentType_doesNotAdvertise() throws IOException {
         HttpServerExchange exchange = HttpServerExchanges.createStub();
-        exchange.getRequestHeaders().put(Headers.CONTENT_TYPE, "text/plain");
-        BodySerDe serializers = new ConjureBodySerDe(
-                ImmutableList.of(new StubEncoding("application/json"), new StubEncoding("text/plain")));
+        exchange.getRequestHeaders().put(Headers.CONTENT_TYPE, SMILE);
+        BodySerDe serializers =
+                new ConjureBodySerDe(ImmutableList.of(new StubEncoding("application/json"), new StubEncoding(SMILE)));
         serializers.deserializer(TYPE).deserialize(exchange);
         assertThat(exchange.getResponseHeaders().contains(Headers.ACCEPT)).isFalse();
     }
@@ -174,6 +176,36 @@ public class ConjureBodySerDeTest {
         assertThatThrownBy(() -> serializers.deserializer(TYPE).deserialize(exchange))
                 .isInstanceOf(FrameworkException.class);
         assertThat(exchange.getResponseHeaders().get(Headers.ACCEPT)).containsExactly("application/json");
+    }
+
+    @Test
+    public void testRequestOnlyAdvertisesSpecifiedContentTypes() throws IOException {
+        HttpServerExchange exchange = HttpServerExchanges.createStub();
+        exchange.getRequestHeaders().put(Headers.CONTENT_TYPE, "application/json");
+        BodySerDe serializers = new ConjureBodySerDe(ImmutableList.of(
+                new StubEncoding("application/json"), new StubEncoding(CBOR), new StubEncoding(SMILE)));
+        serializers.deserializer(TYPE).deserialize(exchange);
+        assertThat(exchange.getResponseHeaders().get(Headers.ACCEPT)).containsExactly("application/json, " + SMILE);
+    }
+
+    @Test
+    public void testRequestOnlyUnspecifiedAlternatives_doesNotAdvertise() throws IOException {
+        HttpServerExchange exchange = HttpServerExchanges.createStub();
+        exchange.getRequestHeaders().put(Headers.CONTENT_TYPE, "application/json");
+        BodySerDe serializers =
+                new ConjureBodySerDe(ImmutableList.of(new StubEncoding("application/json"), new StubEncoding(CBOR)));
+        serializers.deserializer(TYPE).deserialize(exchange);
+        assertThat(exchange.getResponseHeaders().contains(Headers.ACCEPT)).isFalse();
+    }
+
+    @Test
+    public void testUnsupportedRequestContentType_noSpecifiedEncodings_doesNotAdvertise() {
+        HttpServerExchange exchange = HttpServerExchanges.createStub();
+        exchange.getRequestHeaders().put(Headers.CONTENT_TYPE, "application/unknown");
+        BodySerDe serializers = new ConjureBodySerDe(ImmutableList.of(new StubEncoding("text/plain")));
+        assertThatThrownBy(() -> serializers.deserializer(TYPE).deserialize(exchange))
+                .isInstanceOf(FrameworkException.class);
+        assertThat(exchange.getResponseHeaders().contains(Headers.ACCEPT)).isFalse();
     }
 
     @Test

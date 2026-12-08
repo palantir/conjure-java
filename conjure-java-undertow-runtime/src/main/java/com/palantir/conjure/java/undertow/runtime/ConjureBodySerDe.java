@@ -19,6 +19,7 @@ package com.palantir.conjure.java.undertow.runtime;
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.base.Splitter;
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableSet;
 import com.palantir.conjure.java.undertow.lib.BinaryResponseBody;
 import com.palantir.conjure.java.undertow.lib.BodySerDe;
 import com.palantir.conjure.java.undertow.lib.Deserializer;
@@ -43,6 +44,7 @@ import java.io.PushbackInputStream;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import javax.annotation.Nullable;
 import org.xnio.IoUtils;
 
 /** Package private internal API. */
@@ -52,6 +54,9 @@ final class ConjureBodySerDe implements BodySerDe {
     private static final String BINARY_CONTENT_TYPE = "application/octet-stream";
     /** The Conjure wire format, which clients send until they negotiate another request content type. */
     private static final String JSON_CONTENT_TYPE = "application/json";
+    /** Request content types the Conjure wire specification defines for structured bodies. */
+    private static final ImmutableSet<String> ADVERTISABLE_CONTENT_TYPES =
+            ImmutableSet.of(JSON_CONTENT_TYPE, "application/x-jackson-smile");
 
     private static final Splitter ACCEPT_VALUE_SPLITTER =
             Splitter.on(',').trimResults().omitEmptyStrings();
@@ -185,19 +190,23 @@ final class ConjureBodySerDe implements BodySerDe {
         /**
          * Request content types this endpoint accepts, sent as an {@link Headers#ACCEPT} response header so clients can
          * switch to a more efficient request encoding (RFC 9110 section 12.5.1 permits {@code Accept} on responses to
-         * describe what the server accepts in requests).
+         * describe what the server accepts in requests). Only content types the Conjure wire specification defines
+         * are listed, so other registered encodings such as CBOR are not advertised. Null if there are none.
          */
-        private final String acceptedRequestContentTypes;
-        /** Whether clients have a choice of content type, encodings may share one. */
+        private final @Nullable String acceptedRequestContentTypes;
+        /** Whether clients have a choice of advertised content type, encodings may share one. */
         private final boolean negotiable;
 
         EncodingDeserializerRegistry(List<Encoding> encodings, TypeMarker<T> token, Optional<Endpoint> endpoint) {
             this.encodings = encodings.stream()
                     .map(encoding -> new EncodingDeserializerContainer<>(encoding, token, endpoint))
                     .collect(ImmutableList.toImmutableList());
-            List<String> contentTypes =
-                    encodings.stream().map(Encoding::getContentType).distinct().collect(Collectors.toList());
-            this.acceptedRequestContentTypes = String.join(", ", contentTypes);
+            List<String> contentTypes = encodings.stream()
+                    .map(Encoding::getContentType)
+                    .filter(ADVERTISABLE_CONTENT_TYPES::contains)
+                    .distinct()
+                    .collect(Collectors.toList());
+            this.acceptedRequestContentTypes = contentTypes.isEmpty() ? null : String.join(", ", contentTypes);
             this.negotiable = contentTypes.size() > 1;
             this.optionalType = TypeMarkers.isOptional(token);
             this.marker = token;
@@ -290,7 +299,9 @@ final class ConjureBodySerDe implements BodySerDe {
         }
 
         private void advertiseAcceptedRequestContentTypes(HttpServerExchange exchange) {
-            exchange.getResponseHeaders().put(Headers.ACCEPT, acceptedRequestContentTypes);
+            if (acceptedRequestContentTypes != null) {
+                exchange.getResponseHeaders().put(Headers.ACCEPT, acceptedRequestContentTypes);
+            }
         }
     }
 
