@@ -108,7 +108,7 @@ public enum ConjureExceptions implements ExceptionHandler {
                     throwable);
         } else {
             ServiceException exception = new ServiceException(ErrorType.INTERNAL, throwable);
-            log(exception, throwable, false);
+            log(exception.getErrorType(), exception.getErrorInstanceId(), throwable);
             writeResponse(
                     exchange,
                     Optional.of(ConjureError.fromServiceException(exception)),
@@ -159,7 +159,7 @@ public enum ConjureExceptions implements ExceptionHandler {
     }
 
     private static void checkedServiceException(HttpServerExchange exchange, CheckedServiceException exception) {
-        log(exception);
+        log(exception.getErrorType(), exception.getErrorInstanceId(), exception);
         writeResponse(
                 exchange,
                 Optional.of(ConjureError.fromCheckedServiceException(exception)),
@@ -167,7 +167,7 @@ public enum ConjureExceptions implements ExceptionHandler {
     }
 
     private static void endpointServiceException(HttpServerExchange exchange, EndpointServiceException exception) {
-        log(exception);
+        log(exception.getErrorType(), exception.getErrorInstanceId(), exception);
         writeResponse(
                 exchange,
                 Optional.of(ConjureError.fromEndpointServiceException(exception)),
@@ -194,7 +194,7 @@ public enum ConjureExceptions implements ExceptionHandler {
         }
 
         // Use the appropriate serialization based on format
-        log(exception, exception, isJsonErrorParameterValueFormat);
+        log(exception.getErrorType(), exception.getErrorInstanceId(), exception);
         ConjureError conjureError = isJsonErrorParameterValueFormat
                 ? ConjureError.fromServiceExceptionWithJsonSerializedParameterValues(exception)
                 : ConjureError.fromServiceException(exception);
@@ -259,8 +259,7 @@ public enum ConjureExceptions implements ExceptionHandler {
 
             writeResponse(exchange, Optional.of(ConjureError.fromRemoteException(remoteException)), status);
         } else {
-            // log at WARN instead of ERROR because this indicates an issue in a remote server
-            log.warn(
+            log.info(
                     "Encountered a remote exception. Mapping to an internal error before propagating",
                     SafeArg.of("errorInstanceId", remoteException.getError().errorInstanceId()),
                     SafeArg.of("errorName", remoteException.getError().errorName()),
@@ -277,7 +276,7 @@ public enum ConjureExceptions implements ExceptionHandler {
 
     private static void illegalArgumentException(HttpServerExchange exchange, Throwable throwable) {
         ServiceException exception = new ServiceException(ErrorType.INVALID_ARGUMENT, throwable);
-        log(exception, throwable, false);
+        log(exception.getErrorType(), exception.getErrorInstanceId(), throwable);
         writeResponse(
                 exchange,
                 Optional.of(ConjureError.fromServiceException(exception)),
@@ -287,15 +286,15 @@ public enum ConjureExceptions implements ExceptionHandler {
     private static void frameworkException(HttpServerExchange exchange, FrameworkException frameworkException) {
         int statusCode = frameworkException.getStatusCode();
         ServiceException exception = new ServiceException(frameworkException.getErrorType(), frameworkException);
-        log(exception, frameworkException, false);
+        log(exception.getErrorType(), exception.getErrorInstanceId(), frameworkException);
         writeResponse(exchange, Optional.of(ConjureError.fromServiceException(exception)), statusCode);
     }
 
     private static void deadlineExpiredException(HttpServerExchange exchange, DeadlineExpiredException exception) {
         if (exception instanceof DeadlineExpiredException.Internal) {
-            log.error("internal deadline exceeded", exception);
+            log.warn("internal deadline exceeded", exception);
         } else {
-            log.error("deadline exceeded", exception);
+            log.warn("deadline exceeded", exception);
         }
         // writeResponse is called by UndertowDeadlineReasonResponseEncodingAdapter#setStatus
         DeadlineExpiredReasons.encodeToResponse(
@@ -345,92 +344,28 @@ public enum ConjureExceptions implements ExceptionHandler {
         return false;
     }
 
-    private static void log(
-            ServiceException serviceException,
-            Throwable throwableToLog,
-            boolean isUsingJsonSerializationForParameters) {
-        int code = serviceException.getErrorType().httpErrorCode();
+    private static void log(ErrorType errorType, String errorInstanceId, Throwable throwable) {
+        int code = errorType.httpErrorCode();
         if (code == 401 || code == 403 || code == 404) {
             if (log.isDebugEnabled()) {
                 log.debug(
                         "Error handling request",
-                        SafeArg.of("errorInstanceId", serviceException.getErrorInstanceId()),
-                        SafeArg.of("errorName", serviceException.getErrorType().name()),
-                        SafeArg.of("isUsingJsonSerializationForParameters", isUsingJsonSerializationForParameters),
-                        throwableToLog);
+                        SafeArg.of("errorInstanceId", errorInstanceId),
+                        SafeArg.of("errorName", errorType.name()),
+                        throwable);
             }
         } else if (code / 100 == 4 /* client error */) {
             log.info(
                     "Error handling request",
-                    SafeArg.of("errorInstanceId", serviceException.getErrorInstanceId()),
-                    SafeArg.of("errorName", serviceException.getErrorType().name()),
-                    SafeArg.of("isUsingJsonSerializationForParameters", isUsingJsonSerializationForParameters),
-                    throwableToLog);
+                    SafeArg.of("errorInstanceId", errorInstanceId),
+                    SafeArg.of("errorName", errorType.name()),
+                    throwable);
         } else {
-            log.error(
+            log.warn(
                     "Error handling request",
-                    SafeArg.of("errorInstanceId", serviceException.getErrorInstanceId()),
-                    SafeArg.of("errorName", serviceException.getErrorType().name()),
-                    SafeArg.of("isUsingJsonSerializationForParameters", isUsingJsonSerializationForParameters),
-                    throwableToLog);
-        }
-    }
-
-    private static void log(CheckedServiceException checkedServiceException) {
-        int code = checkedServiceException.getErrorType().httpErrorCode();
-        if (code == 401 || code == 403 || code == 404) {
-            if (log.isDebugEnabled()) {
-                log.debug(
-                        "Error handling request",
-                        SafeArg.of("errorInstanceId", checkedServiceException.getErrorInstanceId()),
-                        SafeArg.of(
-                                "errorName",
-                                checkedServiceException.getErrorType().name()),
-                        checkedServiceException);
-            }
-        } else if (code / 100 == 4 /* client error */) {
-            log.info(
-                    "Error handling request",
-                    SafeArg.of("errorInstanceId", checkedServiceException.getErrorInstanceId()),
-                    SafeArg.of(
-                            "errorName", checkedServiceException.getErrorType().name()),
-                    checkedServiceException);
-        } else {
-            log.error(
-                    "Error handling request",
-                    SafeArg.of("errorInstanceId", checkedServiceException.getErrorInstanceId()),
-                    SafeArg.of(
-                            "errorName", checkedServiceException.getErrorType().name()),
-                    checkedServiceException);
-        }
-    }
-
-    private static void log(EndpointServiceException endpointServiceException) {
-        int code = endpointServiceException.getErrorType().httpErrorCode();
-        if (code == 401 || code == 403 || code == 404) {
-            if (log.isDebugEnabled()) {
-                log.debug(
-                        "Error handling request",
-                        SafeArg.of("errorInstanceId", endpointServiceException.getErrorInstanceId()),
-                        SafeArg.of(
-                                "errorName",
-                                endpointServiceException.getErrorType().name()),
-                        endpointServiceException);
-            }
-        } else if (code / 100 == 4 /* client error */) {
-            log.info(
-                    "Error handling request",
-                    SafeArg.of("errorInstanceId", endpointServiceException.getErrorInstanceId()),
-                    SafeArg.of(
-                            "errorName", endpointServiceException.getErrorType().name()),
-                    endpointServiceException);
-        } else {
-            log.error(
-                    "Error handling request",
-                    SafeArg.of("errorInstanceId", endpointServiceException.getErrorInstanceId()),
-                    SafeArg.of(
-                            "errorName", endpointServiceException.getErrorType().name()),
-                    endpointServiceException);
+                    SafeArg.of("errorInstanceId", errorInstanceId),
+                    SafeArg.of("errorName", errorType.name()),
+                    throwable);
         }
     }
 
