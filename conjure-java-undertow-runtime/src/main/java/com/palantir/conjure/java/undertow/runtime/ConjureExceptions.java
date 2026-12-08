@@ -44,7 +44,6 @@ import io.undertow.server.HttpServerExchange;
 import io.undertow.util.HeaderMap;
 import io.undertow.util.Headers;
 import io.undertow.util.HttpString;
-import io.undertow.util.StatusCodes;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.time.temporal.ChronoUnit;
@@ -248,7 +247,7 @@ public enum ConjureExceptions implements ExceptionHandler {
     // error types don't propagate through other services.
     private static void remoteException(HttpServerExchange exchange, RemoteException remoteException) {
         int status = remoteException.getStatus();
-        if (status == StatusCodes.UNAUTHORIZED || status == StatusCodes.FORBIDDEN) {
+        if (status == 401 || status == 403) {
             if (log.isDebugEnabled()) {
                 log.debug(
                         "Encountered a remote exception",
@@ -347,7 +346,7 @@ public enum ConjureExceptions implements ExceptionHandler {
     }
 
     static boolean isDebugOnlyStatus(int code) {
-        return code == StatusCodes.UNAUTHORIZED || code == StatusCodes.FORBIDDEN || code == StatusCodes.NOT_FOUND;
+        return code == 401 || code == 403 || code == 404;
     }
 
     private static void log(
