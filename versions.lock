@@ -84,15 +84,15 @@ com.palantir.refreshable:refreshable:2.20.0 (3 constraints: 2934eaf5)
 
 com.palantir.ri:resource-identifier:2.27.0 (3 constraints: 5d25a44e)
 
-com.palantir.safe-logging:logger:3.22.0 (23 constraints: f49a2d9f)
+com.palantir.safe-logging:logger:3.22.0 (23 constraints: f69ac6a0)
 
 com.palantir.safe-logging:logger-slf4j:3.22.0 (1 constraints: 320e9150)
 
 com.palantir.safe-logging:logger-spi:3.22.0 (2 constraints: 731e78b0)
 
-com.palantir.safe-logging:preconditions:3.22.0 (31 constraints: ce1dcb29)
+com.palantir.safe-logging:preconditions:3.22.0 (31 constraints: d01dc22b)
 
-com.palantir.safe-logging:safe-logging:3.22.0 (28 constraints: abf05c32)
+com.palantir.safe-logging:safe-logging:3.22.0 (28 constraints: acf01633)
 
 com.palantir.safethreadlocalrandom:safe-thread-local-random:0.16.0 (1 constraints: 690f1b86)
 
@@ -100,11 +100,11 @@ com.palantir.syntactic-paths:syntactic-paths:0.25.0 (2 constraints: f8132382)
 
 com.palantir.tokens:auth-tokens:4.15.0 (5 constraints: 6554f3a2)
 
-com.palantir.tracing:tracing:6.43.0 (8 constraints: 797ee715)
+com.palantir.tracing:tracing:6.44.0 (8 constraints: 7c7e7c17)
 
-com.palantir.tracing:tracing-api:6.43.0 (6 constraints: 9858e127)
+com.palantir.tracing:tracing-api:6.44.0 (6 constraints: 9c587129)
 
-com.palantir.tracing:tracing-undertow:6.43.0 (1 constraints: 3f055c3b)
+com.palantir.tracing:tracing-undertow:6.44.0 (1 constraints: 40055f3b)
 
 com.palantir.tritium:tritium-api:0.145.0 (2 constraints: 951f87f4)
 
@@ -246,7 +246,7 @@ com.palantir.conjure.java.runtime:refresh-utils:8.53.0 (1 constraints: c618919e)
 
 com.palantir.safe-logging:preconditions-assertj:3.22.0 (1 constraints: 39053f3b)
 
-com.palantir.tracing:tracing-jersey-jakarta:6.43.0 (1 constraints: 501c9aa1)
+com.palantir.tracing:tracing-jersey-jakarta:6.44.0 (1 constraints: 501c9aa1)
 
 io.dropwizard:dropwizard-configuration:4.0.13 (2 constraints: 381c2dc1)
 
