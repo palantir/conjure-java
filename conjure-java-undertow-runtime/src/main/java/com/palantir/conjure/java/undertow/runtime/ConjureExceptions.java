@@ -61,6 +61,7 @@ public enum ConjureExceptions implements ExceptionHandler {
     INSTANCE;
 
     private static final SafeLogger log = SafeLoggerFactory.get(ConjureExceptions.class);
+    private static final String ERROR_HANDLING_REQUEST = "Error handling request";
     private static final int MAX_CAUSE_DEPTH = 100;
     // Exceptions should always be serialized using JSON
     private static final Serializer<ConjureError> serializer =
@@ -159,7 +160,7 @@ public enum ConjureExceptions implements ExceptionHandler {
     }
 
     private static void checkedServiceException(HttpServerExchange exchange, CheckedServiceException exception) {
-        log(exception);
+        log(exception.getErrorType(), exception.getErrorInstanceId(), exception);
         writeResponse(
                 exchange,
                 Optional.of(ConjureError.fromCheckedServiceException(exception)),
@@ -167,7 +168,7 @@ public enum ConjureExceptions implements ExceptionHandler {
     }
 
     private static void endpointServiceException(HttpServerExchange exchange, EndpointServiceException exception) {
-        log(exception);
+        log(exception.getErrorType(), exception.getErrorInstanceId(), exception);
         writeResponse(
                 exchange,
                 Optional.of(ConjureError.fromEndpointServiceException(exception)),
@@ -305,7 +306,7 @@ public enum ConjureExceptions implements ExceptionHandler {
     private static void error(HttpServerExchange exchange, Error error) {
         // log errors in order to associate the log line with the correct traceId but
         // avoid doing work beyond setting a 500 response code, no response body is sent.
-        log.error("Error handling request", error);
+        log.error(ERROR_HANDLING_REQUEST, error);
         // The writeResponse method terminates responses if data has already been sent to clients
         // do not interpret partial data as a full response.
         writeResponse(exchange, Optional.empty(), ErrorType.INTERNAL.httpErrorCode());
@@ -349,89 +350,47 @@ public enum ConjureExceptions implements ExceptionHandler {
             ServiceException serviceException,
             Throwable throwableToLog,
             boolean isUsingJsonSerializationForParameters) {
-        int code = serviceException.getErrorType().httpErrorCode();
-        if (code == 401 || code == 403 || code == 404) {
-            if (log.isDebugEnabled()) {
-                log.debug(
-                        "Error handling request",
-                        SafeArg.of("errorInstanceId", serviceException.getErrorInstanceId()),
-                        SafeArg.of("errorName", serviceException.getErrorType().name()),
-                        SafeArg.of("isUsingJsonSerializationForParameters", isUsingJsonSerializationForParameters),
-                        throwableToLog);
-            }
-        } else if (code / 100 == 4 /* client error */) {
-            log.info(
-                    "Error handling request",
-                    SafeArg.of("errorInstanceId", serviceException.getErrorInstanceId()),
-                    SafeArg.of("errorName", serviceException.getErrorType().name()),
-                    SafeArg.of("isUsingJsonSerializationForParameters", isUsingJsonSerializationForParameters),
-                    throwableToLog);
-        } else {
-            log.error(
-                    "Error handling request",
-                    SafeArg.of("errorInstanceId", serviceException.getErrorInstanceId()),
-                    SafeArg.of("errorName", serviceException.getErrorType().name()),
-                    SafeArg.of("isUsingJsonSerializationForParameters", isUsingJsonSerializationForParameters),
-                    throwableToLog);
+        ErrorType errorType = serviceException.getErrorType();
+        LogLevel level = serviceExceptionLogLevel(errorType.httpErrorCode());
+        if (level == LogLevel.DEBUG && !log.isDebugEnabled()) {
+            return;
+        }
+        Arg<String> errorId = SafeArg.of("errorInstanceId", serviceException.getErrorInstanceId());
+        Arg<String> errorName = SafeArg.of("errorName", errorType.name());
+        Arg<Boolean> jsonParameterFormat =
+                SafeArg.of("isUsingJsonSerializationForParameters", isUsingJsonSerializationForParameters);
+        switch (level) {
+            case DEBUG -> log.debug(ERROR_HANDLING_REQUEST, errorId, errorName, jsonParameterFormat, throwableToLog);
+            case INFO -> log.info(ERROR_HANDLING_REQUEST, errorId, errorName, jsonParameterFormat, throwableToLog);
+            case ERROR -> log.error(ERROR_HANDLING_REQUEST, errorId, errorName, jsonParameterFormat, throwableToLog);
         }
     }
 
-    private static void log(CheckedServiceException checkedServiceException) {
-        int code = checkedServiceException.getErrorType().httpErrorCode();
-        if (code == 401 || code == 403 || code == 404) {
-            if (log.isDebugEnabled()) {
-                log.debug(
-                        "Error handling request",
-                        SafeArg.of("errorInstanceId", checkedServiceException.getErrorInstanceId()),
-                        SafeArg.of(
-                                "errorName",
-                                checkedServiceException.getErrorType().name()),
-                        checkedServiceException);
-            }
-        } else if (code / 100 == 4 /* client error */) {
-            log.info(
-                    "Error handling request",
-                    SafeArg.of("errorInstanceId", checkedServiceException.getErrorInstanceId()),
-                    SafeArg.of(
-                            "errorName", checkedServiceException.getErrorType().name()),
-                    checkedServiceException);
-        } else {
-            log.error(
-                    "Error handling request",
-                    SafeArg.of("errorInstanceId", checkedServiceException.getErrorInstanceId()),
-                    SafeArg.of(
-                            "errorName", checkedServiceException.getErrorType().name()),
-                    checkedServiceException);
+    private static void log(ErrorType errorType, String errorInstanceId, Throwable throwable) {
+        LogLevel level = serviceExceptionLogLevel(errorType.httpErrorCode());
+        if (level == LogLevel.DEBUG && !log.isDebugEnabled()) {
+            return;
+        }
+        Arg<String> errorId = SafeArg.of("errorInstanceId", errorInstanceId);
+        Arg<String> errorName = SafeArg.of("errorName", errorType.name());
+        switch (level) {
+            case DEBUG -> log.debug(ERROR_HANDLING_REQUEST, errorId, errorName, throwable);
+            case INFO -> log.info(ERROR_HANDLING_REQUEST, errorId, errorName, throwable);
+            case ERROR -> log.error(ERROR_HANDLING_REQUEST, errorId, errorName, throwable);
         }
     }
 
-    private static void log(EndpointServiceException endpointServiceException) {
-        int code = endpointServiceException.getErrorType().httpErrorCode();
+    private static LogLevel serviceExceptionLogLevel(int code) {
         if (code == 401 || code == 403 || code == 404) {
-            if (log.isDebugEnabled()) {
-                log.debug(
-                        "Error handling request",
-                        SafeArg.of("errorInstanceId", endpointServiceException.getErrorInstanceId()),
-                        SafeArg.of(
-                                "errorName",
-                                endpointServiceException.getErrorType().name()),
-                        endpointServiceException);
-            }
-        } else if (code / 100 == 4 /* client error */) {
-            log.info(
-                    "Error handling request",
-                    SafeArg.of("errorInstanceId", endpointServiceException.getErrorInstanceId()),
-                    SafeArg.of(
-                            "errorName", endpointServiceException.getErrorType().name()),
-                    endpointServiceException);
-        } else {
-            log.error(
-                    "Error handling request",
-                    SafeArg.of("errorInstanceId", endpointServiceException.getErrorInstanceId()),
-                    SafeArg.of(
-                            "errorName", endpointServiceException.getErrorType().name()),
-                    endpointServiceException);
+            return LogLevel.DEBUG;
         }
+        return code / 100 == 4 ? LogLevel.INFO : LogLevel.ERROR;
+    }
+
+    private enum LogLevel {
+        DEBUG,
+        INFO,
+        ERROR
     }
 
     private static void setFailure(HttpServerExchange exchange, Throwable failure) {
