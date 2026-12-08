@@ -205,6 +205,13 @@ final class ConjureSetDeserializerTest {
     }
 
     @Test
+    void readsRecursiveDelegatingSetAliases() throws IOException {
+        RecursiveAlias leaf = new RecursiveAlias(Set.of());
+        RecursiveAlias root = mapper.readerFor(RecursiveAlias.class).readValue("[[[]],[],[[]]]");
+        assertThat(root.value()).containsExactly(new RecursiveAlias(Set.of(leaf)), leaf);
+    }
+
+    @Test
     void contextualizesMapsAndSetsIndependently() throws IOException {
         String json = """
             {"map":{"first":1,"second":2},"integers":[2,1,2],"strings":["b","a","b"]}
@@ -344,6 +351,13 @@ final class ConjureSetDeserializerTest {
                         Set<Integer> value) {
             return new Alias(value);
         }
+    }
+
+    record RecursiveAlias(
+            @JsonDeserialize(using = ConjureJacksonSupport.ContainerDeserializer.class)
+            Set<RecursiveAlias> value) {
+        @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
+        RecursiveAlias {}
     }
 
     record MixedContainers(

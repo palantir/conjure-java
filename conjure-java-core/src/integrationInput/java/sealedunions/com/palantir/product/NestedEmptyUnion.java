@@ -1,5 +1,6 @@
 package sealedunions.com.palantir.product;
 
+import allexamples.com.palantir.product.UnionTypeExample;
 import com.fasterxml.jackson.annotation.JsonAnyGetter;
 import com.fasterxml.jackson.annotation.JsonAnySetter;
 import com.fasterxml.jackson.annotation.JsonCreator;
@@ -19,6 +20,7 @@ import com.palantir.logsafe.exceptions.SafeIllegalArgumentException;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.BiFunction;
@@ -32,13 +34,17 @@ import javax.annotation.processing.Generated;
 @JsonSerialize(using = ConjureJacksonSupport.UnionSerializer.class)
 @JsonIgnoreProperties(ignoreUnknown = true)
 public abstract sealed class NestedEmptyUnion
-        permits NestedEmptyUnion.Empty, NestedEmptyUnion.Children, NestedEmptyUnion.Unknown {
+        permits NestedEmptyUnion.Empty, NestedEmptyUnion.Children, NestedEmptyUnion.Legacy, NestedEmptyUnion.Unknown {
     public static NestedEmptyUnion empty(EmptyObject value) {
         return new Empty(value);
     }
 
     public static NestedEmptyUnion children(Set<NestedEmptyUnion> value) {
         return new Children(value);
+    }
+
+    public static NestedEmptyUnion legacy(List<UnionTypeExample> value) {
+        return new Legacy(value);
     }
 
     public static NestedEmptyUnion unknown(@Safe String type, Object value) {
@@ -49,6 +55,9 @@ public abstract sealed class NestedEmptyUnion
             case "children":
                 throw new SafeIllegalArgumentException(
                         "Unknown type cannot be created as the provided type is known: children");
+            case "legacy":
+                throw new SafeIllegalArgumentException(
+                        "Unknown type cannot be created as the provided type is known: legacy");
             default:
                 return new Unknown(type, Collections.singletonMap(type, value));
         }
@@ -66,7 +75,7 @@ public abstract sealed class NestedEmptyUnion
 
     public abstract <T> T accept(Visitor<T> visitor);
 
-    public sealed interface Known permits Empty, Children {}
+    public sealed interface Known permits Empty, Children, Legacy {}
 
     @JsonTypeName("empty")
     @JsonPropertyOrder("type")
@@ -168,6 +177,54 @@ public abstract sealed class NestedEmptyUnion
         }
     }
 
+    @JsonTypeName("legacy")
+    @JsonPropertyOrder("type")
+    @JsonDeserialize
+    @JsonSerialize
+    public static final class Legacy extends NestedEmptyUnion implements Known {
+        private final List<UnionTypeExample> value;
+
+        @JsonCreator(mode = JsonCreator.Mode.PROPERTIES)
+        private Legacy(@JsonSetter(value = "legacy", nulls = Nulls.AS_EMPTY) @Nonnull List<UnionTypeExample> value) {
+            Preconditions.checkNotNull(value, "legacy cannot be null");
+            this.value = value;
+        }
+
+        @JsonProperty(index = 0)
+        private String type() {
+            return "legacy";
+        }
+
+        @JsonProperty("legacy")
+        public List<UnionTypeExample> value() {
+            return value;
+        }
+
+        @Override
+        public <T> T accept(Visitor<T> visitor) {
+            return visitor.visitLegacy(value);
+        }
+
+        @Override
+        public boolean equals(@Nullable Object other) {
+            return this == other || (other instanceof Legacy && equalTo((Legacy) other));
+        }
+
+        private boolean equalTo(Legacy other) {
+            return this.value.equals(other.value);
+        }
+
+        @Override
+        public int hashCode() {
+            return this.value.hashCode();
+        }
+
+        @Override
+        public String toString() {
+            return "NestedEmptyUnion{value: LegacyWrapper{value: " + value + "}}";
+        }
+    }
+
     @JsonPropertyOrder("type")
     @JsonDeserialize
     @JsonSerialize
@@ -233,7 +290,10 @@ public abstract sealed class NestedEmptyUnion
 
     static final class Deserializer extends ConjureJacksonSupport.UnionDeserializer<NestedEmptyUnion> {
         Deserializer() {
-            super(NestedEmptyUnion.class, Map.of("empty", Empty.class, "children", Children.class), Unknown::new);
+            super(
+                    NestedEmptyUnion.class,
+                    Map.of("empty", Empty.class, "children", Children.class, "legacy", Legacy.class),
+                    Unknown::new);
         }
     }
 
@@ -241,6 +301,8 @@ public abstract sealed class NestedEmptyUnion
         T visitEmpty(EmptyObject value);
 
         T visitChildren(Set<NestedEmptyUnion> value);
+
+        T visitLegacy(List<UnionTypeExample> value);
 
         T visitUnknown(@Safe String unknownType, Object unknownValue);
 
@@ -252,11 +314,14 @@ public abstract sealed class NestedEmptyUnion
     private static final class VisitorBuilder<T>
             implements ChildrenStageVisitorBuilder<T>,
                     EmptyStageVisitorBuilder<T>,
+                    LegacyStageVisitorBuilder<T>,
                     UnknownStageVisitorBuilder<T>,
                     Completed_StageVisitorBuilder<T> {
         private Function<Set<NestedEmptyUnion>, T> childrenVisitor;
 
         private Function<EmptyObject, T> emptyVisitor;
+
+        private Function<List<UnionTypeExample>, T> legacyVisitor;
 
         private BiFunction<@Safe String, Object, T> unknownVisitor;
 
@@ -268,9 +333,16 @@ public abstract sealed class NestedEmptyUnion
         }
 
         @Override
-        public UnknownStageVisitorBuilder<T> empty(@Nonnull Function<EmptyObject, T> emptyVisitor) {
+        public LegacyStageVisitorBuilder<T> empty(@Nonnull Function<EmptyObject, T> emptyVisitor) {
             Preconditions.checkNotNull(emptyVisitor, "emptyVisitor cannot be null");
             this.emptyVisitor = emptyVisitor;
+            return this;
+        }
+
+        @Override
+        public UnknownStageVisitorBuilder<T> legacy(@Nonnull Function<List<UnionTypeExample>, T> legacyVisitor) {
+            Preconditions.checkNotNull(legacyVisitor, "legacyVisitor cannot be null");
+            this.legacyVisitor = legacyVisitor;
             return this;
         }
 
@@ -301,6 +373,7 @@ public abstract sealed class NestedEmptyUnion
         public Visitor<T> build() {
             final Function<Set<NestedEmptyUnion>, T> childrenVisitor = this.childrenVisitor;
             final Function<EmptyObject, T> emptyVisitor = this.emptyVisitor;
+            final Function<List<UnionTypeExample>, T> legacyVisitor = this.legacyVisitor;
             final BiFunction<@Safe String, Object, T> unknownVisitor = this.unknownVisitor;
             return new Visitor<T>() {
                 @Override
@@ -311,6 +384,11 @@ public abstract sealed class NestedEmptyUnion
                 @Override
                 public T visitEmpty(EmptyObject value) {
                     return emptyVisitor.apply(value);
+                }
+
+                @Override
+                public T visitLegacy(List<UnionTypeExample> value) {
+                    return legacyVisitor.apply(value);
                 }
 
                 @Override
@@ -326,7 +404,11 @@ public abstract sealed class NestedEmptyUnion
     }
 
     public interface EmptyStageVisitorBuilder<T> {
-        UnknownStageVisitorBuilder<T> empty(@Nonnull Function<EmptyObject, T> emptyVisitor);
+        LegacyStageVisitorBuilder<T> empty(@Nonnull Function<EmptyObject, T> emptyVisitor);
+    }
+
+    public interface LegacyStageVisitorBuilder<T> {
+        UnknownStageVisitorBuilder<T> legacy(@Nonnull Function<List<UnionTypeExample>, T> legacyVisitor);
     }
 
     public interface UnknownStageVisitorBuilder<T> {

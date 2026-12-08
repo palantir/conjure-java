@@ -364,7 +364,7 @@ public final class ConjureJacksonSupport {
                             && isTypeField(parser.currentName(), acceptCaseInsensitiveProperties)) {
                         return deserializeBufferedValue(parser, context, buffer, null);
                     }
-                    if (token == JsonToken.START_OBJECT) {
+                    if (token == JsonToken.START_OBJECT || mayExpandWhenBuffered(parser, token)) {
                         return deserializeNestedPrefix(
                                 parser, context, buffer, acceptCaseInsensitiveProperties, tokenIndex);
                     } else if (token == JsonToken.END_OBJECT) {
@@ -388,7 +388,7 @@ public final class ConjureJacksonSupport {
             String type = parser.getText();
             parser.nextToken();
             try (JsonParser prefix = buffer.asParser(parser)) {
-                JsonParser combined = index == null || index.objects == null
+                JsonParser combined = index == null || index.objects == null || index.hasEmbeddedPojo
                         ? new BufferedPrefixParser(prefix, parser)
                         : new BufferedUnionParser(prefix, parser, index);
                 combined.nextToken();
@@ -422,6 +422,8 @@ public final class ConjureJacksonSupport {
                         return deserializeBufferedValue(parser, context, buffer, index);
                     }
                     discriminatorValue = index.typeField(tokenIndex);
+                } else if (mayExpandWhenBuffered(parser, token)) {
+                    index.hasEmbeddedPojo = true;
                 }
                 copyBufferedEvent(parser, buffer);
                 token = parser.nextToken();
@@ -429,6 +431,11 @@ public final class ConjureJacksonSupport {
             }
             return context.reportInputMismatch(
                     unionClass, "Expected the end of a JSON object while deserializing a union");
+        }
+
+        private static boolean mayExpandWhenBuffered(JsonParser parser, JsonToken token) throws IOException {
+            // TokenBuffer can serialize an embedded POJO as multiple tokens, invalidating input positions.
+            return token == JsonToken.VALUE_EMBEDDED_OBJECT && !(parser.getEmbeddedObject() instanceof byte[]);
         }
 
         private static void copyBufferedEvent(JsonParser parser, TokenBuffer buffer) throws IOException {
@@ -571,6 +578,13 @@ public final class ConjureJacksonSupport {
         }
 
         @Override
+        protected final void addFlattenedActiveParsers(List<JsonParser> parsers) {
+            // Jackson splices buffered fields into a sequence during polymorphic dispatch. Reading our delegates
+            // directly would bypass nextToken() and leave the union index at the wrong object and depth.
+            parsers.add(this);
+        }
+
+        @Override
         public JsonToken nextValue() throws IOException {
             JsonToken token = nextToken();
             return token == JsonToken.FIELD_NAME ? nextToken() : token;
@@ -610,6 +624,7 @@ public final class ConjureJacksonSupport {
         private int depth;
         private int currentObject;
         private int objectCount = 1;
+        private boolean hasEmbeddedPojo;
         private List<BufferedObject> objects;
 
         void startObject() {
