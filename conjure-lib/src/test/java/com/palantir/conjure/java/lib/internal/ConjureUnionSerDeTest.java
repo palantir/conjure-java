@@ -63,6 +63,7 @@ import java.io.StringWriter;
 import java.lang.management.ManagementFactory;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.List;
@@ -925,6 +926,17 @@ final class ConjureUnionSerDeTest {
     }
 
     @Test
+    void bindsDirectScalarAndRecursivePayloads() throws IOException {
+        assertThat(mapper.readValue("{\"value\":\"urn:example:leaf\",\"type\":\"uri\"}", OtherUnion.class))
+                .isEqualTo(new UriVariant(URI.create("urn:example:leaf")));
+        String tree = """
+            {"value":{"type":"parent","children":[{"type":"leaf","children":[]}]},"type":"tree"}
+            """;
+        assertThat(mapper.readValue(tree, OtherUnion.class))
+                .isEqualTo(new TreeVariant(new TreeNode("parent", List.of(new TreeNode("leaf", List.of())))));
+    }
+
+    @Test
     void readsTreeAndTokenBufferInputs() throws IOException {
         for (String json :
                 List.of("{\"type\":\"known\",\"value\":\"hello\"}", "{\"value\":\"hello\",\"type\":\"known\"}")) {
@@ -1059,7 +1071,17 @@ final class ConjureUnionSerDeTest {
 
     @JsonDeserialize(using = OtherDeserializer.class)
     @JsonSerialize(using = ConjureJacksonSupport.UnionSerializer.class)
-    sealed interface OtherUnion permits NumberVariant, OtherUnknown {}
+    sealed interface OtherUnion permits NumberVariant, UriVariant, TreeVariant, OtherUnknown {}
+
+    @JsonDeserialize
+    @JsonSerialize
+    record UriVariant(URI value) implements OtherUnion {}
+
+    @JsonDeserialize
+    @JsonSerialize
+    record TreeVariant(TreeNode value) implements OtherUnion {}
+
+    record TreeNode(String type, List<TreeNode> children) {}
 
     @JsonDeserialize
     @JsonSerialize
@@ -1078,7 +1100,10 @@ final class ConjureUnionSerDeTest {
 
     static final class OtherDeserializer extends ConjureJacksonSupport.UnionDeserializer<OtherUnion> {
         OtherDeserializer() {
-            super(OtherUnion.class, Map.of("number", NumberVariant.class), OtherUnknown::new);
+            super(
+                    OtherUnion.class,
+                    Map.of("number", NumberVariant.class, "uri", UriVariant.class, "tree", TreeVariant.class),
+                    OtherUnknown::new);
         }
     }
 
