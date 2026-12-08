@@ -19,7 +19,6 @@ package com.palantir.conjure.java.undertow.runtime;
 import com.google.common.util.concurrent.FutureCallback;
 import com.google.common.util.concurrent.Futures;
 import com.google.common.util.concurrent.ListenableFuture;
-import com.google.common.util.concurrent.MoreExecutors;
 import com.palantir.conjure.java.api.errors.ErrorType;
 import com.palantir.conjure.java.api.errors.ErrorType.Code;
 import com.palantir.conjure.java.api.errors.ServiceException;
@@ -38,7 +37,6 @@ import java.io.IOException;
 import java.time.Duration;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import org.checkerframework.checker.nullness.qual.Nullable;
 import org.xnio.XnioExecutor;
@@ -66,7 +64,6 @@ import org.xnio.XnioExecutor;
  */
 final class ConjureAsyncRequestProcessing implements AsyncRequestProcessing {
 
-    private static final Executor DIRECT_EXECUTOR = MoreExecutors.directExecutor();
     // Thread interruption can result in unexpected behavior. Most uses of this feature are not based on
     // running tasks, so the value passed to Future.cancel makes no difference.
     private static final boolean INTERRUPT_ON_CANCEL = false;
@@ -162,7 +159,7 @@ final class ConjureAsyncRequestProcessing implements AsyncRequestProcessing {
                         },
                         requestAsyncTimeout.toMillis(),
                         TimeUnit.MILLISECONDS);
-        future.addListener(timeoutKey::remove, DIRECT_EXECUTOR);
+        future.addListener(timeoutKey::remove, SameThreadExecutor.INSTANCE);
         // Dispatch the registration task, this accomplishes two things:
         // 1. Puts the exchange into a 'dispatched' state, otherwise the request will be terminated when
         //    the endpoint HttpHandler returns. See Connectors.executeRootHandler for more information.
@@ -194,7 +191,7 @@ final class ConjureAsyncRequestProcessing implements AsyncRequestProcessing {
                                         tracer));
                             }
                         },
-                        DIRECT_EXECUTOR));
+                        SameThreadExecutor.INSTANCE));
     }
 
     /**
