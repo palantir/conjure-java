@@ -248,7 +248,7 @@ public enum ConjureExceptions implements ExceptionHandler {
     // error types don't propagate through other services.
     private static void remoteException(HttpServerExchange exchange, RemoteException remoteException) {
         int status = remoteException.getStatus();
-        if (status == 401) {
+        if (status == StatusCodes.UNAUTHORIZED || status == StatusCodes.FORBIDDEN) {
             if (log.isDebugEnabled()) {
                 log.debug(
                         "Encountered a remote exception",
@@ -258,22 +258,7 @@ public enum ConjureExceptions implements ExceptionHandler {
                         remoteException);
             }
 
-            writeResponse(
-                    exchange,
-                    Optional.of(ConjureError.fromRemoteException(remoteException)),
-                    remoteException.getStatus());
-        } else if (status == 403) {
-            log.info(
-                    "Encountered a remote exception",
-                    SafeArg.of("errorInstanceId", remoteException.getError().errorInstanceId()),
-                    SafeArg.of("errorName", remoteException.getError().errorName()),
-                    SafeArg.of("statusCode", remoteException.getStatus()),
-                    remoteException);
-
-            writeResponse(
-                    exchange,
-                    Optional.of(ConjureError.fromRemoteException(remoteException)),
-                    remoteException.getStatus());
+            writeResponse(exchange, Optional.of(ConjureError.fromRemoteException(remoteException)), status);
         } else {
             // log at WARN instead of ERROR because this indicates an issue in a remote server
             log.warn(
@@ -362,7 +347,7 @@ public enum ConjureExceptions implements ExceptionHandler {
     }
 
     static boolean isDebugOnlyStatus(int code) {
-        return code == StatusCodes.UNAUTHORIZED || code == StatusCodes.NOT_FOUND;
+        return code == StatusCodes.UNAUTHORIZED || code == StatusCodes.FORBIDDEN || code == StatusCodes.NOT_FOUND;
     }
 
     private static void log(

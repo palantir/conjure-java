@@ -69,6 +69,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -97,7 +98,7 @@ public final class ConjureExceptionHandlerTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"CONFLICT, false", "UNAUTHORIZED, true", "NOT_FOUND, true"})
+    @CsvSource({"CONFLICT, false", "UNAUTHORIZED, true", "PERMISSION_DENIED, true", "NOT_FOUND, true"})
     public void handlesServiceException(Code code, boolean debugOnly) throws IOException {
         ErrorType errorType = ErrorType.create(code, "Test:ErrorName");
         exception = new ServiceException(errorType, SafeArg.of("foo", "bar"));
@@ -262,11 +263,15 @@ public final class ConjureExceptionHandlerTest {
         assertThat(error.parameters()).isEmpty();
     }
 
-    @Test
-    public void handlesRemoteException() throws IOException {
+    @ParameterizedTest
+    @EnumSource(
+            value = Code.class,
+            names = {"CONFLICT", "NOT_FOUND"})
+    public void handlesRemoteException(Code code) throws IOException {
+        ErrorType errorType = ErrorType.create(code, "Test:ErrorName");
         SerializableError remoteError =
-                SerializableError.forException(new ServiceException(ErrorType.CONFLICT, SafeArg.of("foo", "bar")));
-        exception = new RemoteException(remoteError, ErrorType.CONFLICT.httpErrorCode());
+                SerializableError.forException(new ServiceException(errorType, SafeArg.of("foo", "bar")));
+        exception = new RemoteException(remoteError, errorType.httpErrorCode());
         HttpURLConnection connection = execute();
 
         // Propagates errorInstanceId and changes error code and name to INTERNAL
