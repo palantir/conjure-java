@@ -260,8 +260,7 @@ public enum ConjureExceptions implements ExceptionHandler {
 
             writeResponse(exchange, Optional.of(ConjureError.fromRemoteException(remoteException)), status);
         } else {
-            // log at WARN instead of ERROR because this indicates an issue in a remote server
-            log.warn(
+            log.info(
                     "Encountered a remote exception. Mapping to an internal error before propagating",
                     SafeArg.of("errorInstanceId", remoteException.getError().errorInstanceId()),
                     SafeArg.of("errorName", remoteException.getError().errorName()),
@@ -363,7 +362,7 @@ public enum ConjureExceptions implements ExceptionHandler {
                     SafeArg.of("errorName", errorType.name()),
                     throwable);
         } else {
-            log.error(
+            log.warn(
                     ERROR_HANDLING_REQUEST,
                     SafeArg.of("errorInstanceId", errorInstanceId),
                     SafeArg.of("errorName", errorType.name()),
