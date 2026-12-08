@@ -345,16 +345,12 @@ public enum ConjureExceptions implements ExceptionHandler {
         return false;
     }
 
-    static boolean isDebugOnlyStatus(int code) {
-        return code == 401 || code == 403 || code == 404;
-    }
-
     private static void log(
             ServiceException serviceException,
             Throwable throwableToLog,
             boolean isUsingJsonSerializationForParameters) {
         int code = serviceException.getErrorType().httpErrorCode();
-        if (isDebugOnlyStatus(code)) {
+        if (code == 401 || code == 403 || code == 404) {
             if (log.isDebugEnabled()) {
                 log.debug(
                         "Error handling request",
@@ -382,7 +378,7 @@ public enum ConjureExceptions implements ExceptionHandler {
 
     private static void log(CheckedServiceException checkedServiceException) {
         int code = checkedServiceException.getErrorType().httpErrorCode();
-        if (isDebugOnlyStatus(code)) {
+        if (code == 401 || code == 403 || code == 404) {
             if (log.isDebugEnabled()) {
                 log.debug(
                         "Error handling request",
@@ -411,7 +407,7 @@ public enum ConjureExceptions implements ExceptionHandler {
 
     private static void log(EndpointServiceException endpointServiceException) {
         int code = endpointServiceException.getErrorType().httpErrorCode();
-        if (isDebugOnlyStatus(code)) {
+        if (code == 401 || code == 403 || code == 404) {
             if (log.isDebugEnabled()) {
                 log.debug(
                         "Error handling request",
