@@ -41,6 +41,7 @@ import java.io.InputStream;
 import java.io.PushbackInputStream;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import org.xnio.IoUtils;
 
 /** Package private internal API. */
@@ -177,10 +178,19 @@ final class ConjureBodySerDe implements BodySerDe {
         private final boolean optionalType;
         private final TypeMarker<T> marker;
 
+        /**
+         * Request content types this endpoint accepts, sent as an {@link Headers#ACCEPT} response header so clients can
+         * switch to a more efficient request encoding (RFC 9110 section 12.5.1 permits {@code Accept} on responses to
+         * describe what the server accepts in requests).
+         */
+        private final String acceptedRequestContentTypes;
+
         EncodingDeserializerRegistry(List<Encoding> encodings, TypeMarker<T> token, Optional<Endpoint> endpoint) {
             this.encodings = encodings.stream()
                     .map(encoding -> new EncodingDeserializerContainer<>(encoding, token, endpoint))
                     .collect(ImmutableList.toImmutableList());
+            this.acceptedRequestContentTypes =
+                    encodings.stream().map(Encoding::getContentType).distinct().collect(Collectors.joining(", "));
             this.optionalType = TypeMarkers.isOptional(token);
             this.marker = token;
         }
@@ -229,11 +239,47 @@ final class ConjureBodySerDe implements BodySerDe {
             for (int i = 0; i < encodings.size(); i++) {
                 EncodingDeserializerContainer<T> container = encodings.get(i);
                 if (container.encoding.supportsContentType(contentType)) {
+                    // Only advertise to clients sending the default (first) encoding, typically JSON. Clients that
+                    // send another encoding have negotiated, and clients whose Accept header lists only the default
+                    // are unlikely to produce anything else, so the header would only cost bytes. Requests without
+                    // an Accept header (for example to endpoints that return no body) are still advertised to.
+                    if (i == 0 && mayAcceptNonDefaultEncoding(exchange)) {
+                        advertiseAcceptedRequestContentTypes(exchange);
+                    }
                     return container;
                 }
             }
+            advertiseAcceptedRequestContentTypes(exchange);
             throw FrameworkException.unsupportedMediaType(
                     "Unsupported Content-Type", SafeArg.of("Content-Type", contentType));
+        }
+
+        /**
+         * Returns true unless the request {@link Headers#ACCEPT} header is present and lists no encoding other than the
+         * default.
+         */
+        @SuppressWarnings("ForLoopReplaceableByForEach") // performance sensitive code avoids iterator allocation
+        private boolean mayAcceptNonDefaultEncoding(HttpServerExchange exchange) {
+            if (encodings.size() < 2) {
+                return false;
+            }
+            HeaderValues acceptValues = exchange.getRequestHeaders().get(Headers.ACCEPT);
+            if (acceptValues == null || acceptValues.isEmpty()) {
+                return true;
+            }
+            for (int i = 0; i < acceptValues.size(); i++) {
+                String acceptValue = acceptValues.get(i);
+                for (int j = 1; j < encodings.size(); j++) {
+                    if (acceptValue.contains(encodings.get(j).encoding.getContentType())) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        private void advertiseAcceptedRequestContentTypes(HttpServerExchange exchange) {
+            exchange.getResponseHeaders().put(Headers.ACCEPT, acceptedRequestContentTypes);
         }
     }
 
