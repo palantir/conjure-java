@@ -61,7 +61,6 @@ public enum ConjureExceptions implements ExceptionHandler {
     INSTANCE;
 
     private static final SafeLogger log = SafeLoggerFactory.get(ConjureExceptions.class);
-    private static final String ERROR_HANDLING_REQUEST = "Error handling request";
     private static final int MAX_CAUSE_DEPTH = 100;
     // Exceptions should always be serialized using JSON
     private static final Serializer<ConjureError> serializer =
@@ -293,9 +292,9 @@ public enum ConjureExceptions implements ExceptionHandler {
 
     private static void deadlineExpiredException(HttpServerExchange exchange, DeadlineExpiredException exception) {
         if (exception instanceof DeadlineExpiredException.Internal) {
-            log.error("internal deadline exceeded", exception);
+            log.warn("internal deadline exceeded", exception);
         } else {
-            log.error("deadline exceeded", exception);
+            log.warn("deadline exceeded", exception);
         }
         // writeResponse is called by UndertowDeadlineReasonResponseEncodingAdapter#setStatus
         DeadlineExpiredReasons.encodeToResponse(
@@ -305,7 +304,7 @@ public enum ConjureExceptions implements ExceptionHandler {
     private static void error(HttpServerExchange exchange, Error error) {
         // log errors in order to associate the log line with the correct traceId but
         // avoid doing work beyond setting a 500 response code, no response body is sent.
-        log.error(ERROR_HANDLING_REQUEST, error);
+        log.error("Error handling request", error);
         // The writeResponse method terminates responses if data has already been sent to clients
         // do not interpret partial data as a full response.
         writeResponse(exchange, Optional.empty(), ErrorType.INTERNAL.httpErrorCode());
@@ -350,20 +349,20 @@ public enum ConjureExceptions implements ExceptionHandler {
         if (code == 401 || code == 403 || code == 404) {
             if (log.isDebugEnabled()) {
                 log.debug(
-                        ERROR_HANDLING_REQUEST,
+                        "Error handling request",
                         SafeArg.of("errorInstanceId", errorInstanceId),
                         SafeArg.of("errorName", errorType.name()),
                         throwable);
             }
         } else if (code / 100 == 4 /* client error */) {
             log.info(
-                    ERROR_HANDLING_REQUEST,
+                    "Error handling request",
                     SafeArg.of("errorInstanceId", errorInstanceId),
                     SafeArg.of("errorName", errorType.name()),
                     throwable);
         } else {
             log.warn(
-                    ERROR_HANDLING_REQUEST,
+                    "Error handling request",
                     SafeArg.of("errorInstanceId", errorInstanceId),
                     SafeArg.of("errorName", errorType.name()),
                     throwable);
