@@ -68,6 +68,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -95,14 +96,18 @@ public final class ConjureExceptionHandlerTest {
         server.stop();
     }
 
-    @Test
-    public void handlesServiceException() throws IOException {
-        exception = new ServiceException(ErrorType.CONFLICT, SafeArg.of("foo", "bar"));
+    @ParameterizedTest
+    @EnumSource(
+            value = Code.class,
+            names = {"CONFLICT", "UNAUTHORIZED", "PERMISSION_DENIED", "NOT_FOUND"})
+    public void handlesServiceException(Code code) throws IOException {
+        ErrorType errorType = ErrorType.create(code, "Test:ErrorName");
+        exception = new ServiceException(errorType, SafeArg.of("foo", "bar"));
         HttpURLConnection connection = execute();
 
-        assertThat(connection.getResponseCode()).isEqualTo(ErrorType.CONFLICT.httpErrorCode());
+        assertThat(connection.getResponseCode()).isEqualTo(errorType.httpErrorCode());
         assertThat(getErrorBody(connection))
-                .contains("{\"errorCode\":\"CONFLICT\"")
+                .contains("{\"errorCode\":\"" + code + "\"")
                 .contains("\"parameters\":{\"foo\":\"bar\"}}");
     }
 
@@ -257,11 +262,15 @@ public final class ConjureExceptionHandlerTest {
         assertThat(error.parameters()).isEmpty();
     }
 
-    @Test
-    public void handlesRemoteException() throws IOException {
+    @ParameterizedTest
+    @EnumSource(
+            value = Code.class,
+            names = {"CONFLICT", "NOT_FOUND"})
+    public void handlesRemoteException(Code code) throws IOException {
+        ErrorType errorType = ErrorType.create(code, "Test:ErrorName");
         SerializableError remoteError =
-                SerializableError.forException(new ServiceException(ErrorType.CONFLICT, SafeArg.of("foo", "bar")));
-        exception = new RemoteException(remoteError, ErrorType.CONFLICT.httpErrorCode());
+                SerializableError.forException(new ServiceException(errorType, SafeArg.of("foo", "bar")));
+        exception = new RemoteException(remoteError, errorType.httpErrorCode());
         HttpURLConnection connection = execute();
 
         // Propagates errorInstanceId and changes error code and name to INTERNAL
