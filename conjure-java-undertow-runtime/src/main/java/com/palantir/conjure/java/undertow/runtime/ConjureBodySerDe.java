@@ -50,6 +50,9 @@ final class ConjureBodySerDe implements BodySerDe {
 
     private static final SafeLogger log = SafeLoggerFactory.get(ConjureBodySerDe.class);
     private static final String BINARY_CONTENT_TYPE = "application/octet-stream";
+    /** The Conjure wire format, which clients send until they negotiate another request content type. */
+    private static final String JSON_CONTENT_TYPE = "application/json";
+
     private static final Splitter ACCEPT_VALUE_SPLITTER =
             Splitter.on(',').trimResults().omitEmptyStrings();
 
@@ -244,11 +247,12 @@ final class ConjureBodySerDe implements BodySerDe {
             for (int i = 0; i < encodings.size(); i++) {
                 EncodingDeserializerContainer<T> container = encodings.get(i);
                 if (container.encoding.supportsContentType(contentType)) {
-                    // Only advertise to clients sending the default (first) encoding, typically JSON. Clients that
-                    // send another encoding have negotiated, and clients whose Accept header lists only the default
-                    // are unlikely to produce anything else, so the header would only cost bytes. Requests without
-                    // an Accept header (for example to endpoints that return no body) are still advertised to.
-                    if (i == 0 && mayAcceptNonDefaultEncoding(exchange)) {
+                    // Only advertise to clients sending JSON, which every Conjure client can send before it has
+                    // negotiated anything else. Clients that send another encoding have negotiated, and clients whose
+                    // Accept header lists only JSON are unlikely to produce anything else, so the header would only
+                    // cost bytes. Requests without an Accept header (for example to endpoints that return no body)
+                    // are still advertised to.
+                    if (container.json && mayAcceptNonJsonEncoding(exchange)) {
                         advertiseAcceptedRequestContentTypes(exchange);
                     }
                     return container;
@@ -260,12 +264,12 @@ final class ConjureBodySerDe implements BodySerDe {
         }
 
         /**
-         * Returns true unless the request {@link Headers#ACCEPT} header names nothing but the default encoding. Clients
+         * Returns true unless the request {@link Headers#ACCEPT} header names nothing but JSON. Clients
          * that negotiate request encodings may accept other response types, for example
          * {@code application/octet-stream}, so only clients that clearly speak nothing else are skipped.
          */
         @SuppressWarnings("ForLoopReplaceableByForEach") // performance sensitive code avoids iterator allocation
-        private boolean mayAcceptNonDefaultEncoding(HttpServerExchange exchange) {
+        private boolean mayAcceptNonJsonEncoding(HttpServerExchange exchange) {
             if (!negotiable) {
                 return false;
             }
@@ -273,12 +277,11 @@ final class ConjureBodySerDe implements BodySerDe {
             if (acceptValues == null || acceptValues.isEmpty()) {
                 return true;
             }
-            String defaultContentType = encodings.get(0).encoding.getContentType();
             // An empty Accept header states no preference, the same as no header
             boolean empty = true;
             for (int i = 0; i < acceptValues.size(); i++) {
                 String acceptValue = acceptValues.get(i);
-                if (namesOtherMediaType(acceptValue, defaultContentType)) {
+                if (namesOtherMediaType(acceptValue, JSON_CONTENT_TYPE)) {
                     return true;
                 }
                 empty &= acceptValue.isBlank();
@@ -311,9 +314,10 @@ final class ConjureBodySerDe implements BodySerDe {
     /** Returns true if the media range {@code accept[rangeStart, rangeEnd)} is not empty or {@code mediaType}. */
     private static boolean isOtherMediaRange(String accept, int rangeStart, int rangeEnd, String mediaType) {
         int start = rangeStart;
-        int end = accept.indexOf(';', rangeStart);
-        if (end < 0 || end > rangeEnd) {
-            end = rangeEnd;
+        int end = rangeStart;
+        // Search only this range for parameters, the rest of the header is scanned by later ranges
+        while (end < rangeEnd && accept.charAt(end) != ';') {
+            end++;
         }
         while (start < end && Character.isWhitespace(accept.charAt(start))) {
             start++;
@@ -329,10 +333,12 @@ final class ConjureBodySerDe implements BodySerDe {
     private static final class EncodingDeserializerContainer<T> {
 
         private final Encoding encoding;
+        private final boolean json;
         private final Encoding.Deserializer<T> deserializer;
 
         EncodingDeserializerContainer(Encoding encoding, TypeMarker<T> token, Optional<Endpoint> endpoint) {
             this.encoding = encoding;
+            this.json = JSON_CONTENT_TYPE.equals(encoding.getContentType());
             this.deserializer = endpoint.isPresent()
                     ? TracedEncoding.wrap(encoding).deserializer(token, endpoint.get())
                     : TracedEncoding.wrap(encoding).deserializer(token);

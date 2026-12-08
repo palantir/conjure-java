@@ -119,6 +119,34 @@ public class ConjureBodySerDeTest {
     }
 
     @Test
+    public void testRequestJsonNotFirstEncoding_advertises() throws IOException {
+        HttpServerExchange exchange = HttpServerExchanges.createStub();
+        exchange.getRequestHeaders().put(Headers.CONTENT_TYPE, "application/json");
+        BodySerDe serializers = new ConjureBodySerDe(
+                ImmutableList.of(new StubEncoding("text/plain"), new StubEncoding("application/json")));
+        serializers.deserializer(TYPE).deserialize(exchange);
+        assertThat(exchange.getResponseHeaders().get(Headers.ACCEPT)).containsExactly("text/plain, application/json");
+    }
+
+    @Test
+    public void testRequestFirstEncodingNotJson_doesNotAdvertise() throws IOException {
+        HttpServerExchange exchange = HttpServerExchanges.createStub();
+        exchange.getRequestHeaders().put(Headers.CONTENT_TYPE, "text/plain");
+        BodySerDe serializers = new ConjureBodySerDe(
+                ImmutableList.of(new StubEncoding("text/plain"), new StubEncoding("application/json")));
+        serializers.deserializer(TYPE).deserialize(exchange);
+        assertThat(exchange.getResponseHeaders().contains(Headers.ACCEPT)).isFalse();
+    }
+
+    @Test
+    public void testNamesOtherMediaTypeWithParametersInLaterRanges() {
+        assertThat(ConjureBodySerDe.namesOtherMediaType("application/json, application/json;q=0.5", "application/json"))
+                .isFalse();
+        assertThat(ConjureBodySerDe.namesOtherMediaType("application/json, text/plain;q=0.5", "application/json"))
+                .isTrue();
+    }
+
+    @Test
     public void testRequestNonDefaultContentType_doesNotAdvertise() throws IOException {
         HttpServerExchange exchange = HttpServerExchanges.createStub();
         exchange.getRequestHeaders().put(Headers.CONTENT_TYPE, "text/plain");
