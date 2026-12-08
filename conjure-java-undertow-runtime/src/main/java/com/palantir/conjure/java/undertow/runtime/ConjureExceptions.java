@@ -109,7 +109,7 @@ public enum ConjureExceptions implements ExceptionHandler {
                     throwable);
         } else {
             ServiceException exception = new ServiceException(ErrorType.INTERNAL, throwable);
-            log(exception, throwable, false);
+            log(exception.getErrorType(), exception.getErrorInstanceId(), throwable);
             writeResponse(
                     exchange,
                     Optional.of(ConjureError.fromServiceException(exception)),
@@ -195,7 +195,7 @@ public enum ConjureExceptions implements ExceptionHandler {
         }
 
         // Use the appropriate serialization based on format
-        log(exception, exception, isJsonErrorParameterValueFormat);
+        log(exception.getErrorType(), exception.getErrorInstanceId(), exception);
         ConjureError conjureError = isJsonErrorParameterValueFormat
                 ? ConjureError.fromServiceExceptionWithJsonSerializedParameterValues(exception)
                 : ConjureError.fromServiceException(exception);
@@ -278,7 +278,7 @@ public enum ConjureExceptions implements ExceptionHandler {
 
     private static void illegalArgumentException(HttpServerExchange exchange, Throwable throwable) {
         ServiceException exception = new ServiceException(ErrorType.INVALID_ARGUMENT, throwable);
-        log(exception, throwable, false);
+        log(exception.getErrorType(), exception.getErrorInstanceId(), throwable);
         writeResponse(
                 exchange,
                 Optional.of(ConjureError.fromServiceException(exception)),
@@ -288,7 +288,7 @@ public enum ConjureExceptions implements ExceptionHandler {
     private static void frameworkException(HttpServerExchange exchange, FrameworkException frameworkException) {
         int statusCode = frameworkException.getStatusCode();
         ServiceException exception = new ServiceException(frameworkException.getErrorType(), frameworkException);
-        log(exception, frameworkException, false);
+        log(exception.getErrorType(), exception.getErrorInstanceId(), frameworkException);
         writeResponse(exchange, Optional.of(ConjureError.fromServiceException(exception)), statusCode);
     }
 
@@ -346,51 +346,29 @@ public enum ConjureExceptions implements ExceptionHandler {
         return false;
     }
 
-    private static void log(
-            ServiceException serviceException,
-            Throwable throwableToLog,
-            boolean isUsingJsonSerializationForParameters) {
-        ErrorType errorType = serviceException.getErrorType();
-        LogLevel level = serviceExceptionLogLevel(errorType.httpErrorCode());
-        if (level == LogLevel.DEBUG && !log.isDebugEnabled()) {
-            return;
-        }
-        Arg<String> errorId = SafeArg.of("errorInstanceId", serviceException.getErrorInstanceId());
-        Arg<String> errorName = SafeArg.of("errorName", errorType.name());
-        Arg<Boolean> jsonParameterFormat =
-                SafeArg.of("isUsingJsonSerializationForParameters", isUsingJsonSerializationForParameters);
-        switch (level) {
-            case DEBUG -> log.debug(ERROR_HANDLING_REQUEST, errorId, errorName, jsonParameterFormat, throwableToLog);
-            case INFO -> log.info(ERROR_HANDLING_REQUEST, errorId, errorName, jsonParameterFormat, throwableToLog);
-            case ERROR -> log.error(ERROR_HANDLING_REQUEST, errorId, errorName, jsonParameterFormat, throwableToLog);
-        }
-    }
-
     private static void log(ErrorType errorType, String errorInstanceId, Throwable throwable) {
-        LogLevel level = serviceExceptionLogLevel(errorType.httpErrorCode());
-        if (level == LogLevel.DEBUG && !log.isDebugEnabled()) {
-            return;
-        }
-        Arg<String> errorId = SafeArg.of("errorInstanceId", errorInstanceId);
-        Arg<String> errorName = SafeArg.of("errorName", errorType.name());
-        switch (level) {
-            case DEBUG -> log.debug(ERROR_HANDLING_REQUEST, errorId, errorName, throwable);
-            case INFO -> log.info(ERROR_HANDLING_REQUEST, errorId, errorName, throwable);
-            case ERROR -> log.error(ERROR_HANDLING_REQUEST, errorId, errorName, throwable);
-        }
-    }
-
-    private static LogLevel serviceExceptionLogLevel(int code) {
+        int code = errorType.httpErrorCode();
         if (code == 401 || code == 403 || code == 404) {
-            return LogLevel.DEBUG;
+            if (log.isDebugEnabled()) {
+                log.debug(
+                        ERROR_HANDLING_REQUEST,
+                        SafeArg.of("errorInstanceId", errorInstanceId),
+                        SafeArg.of("errorName", errorType.name()),
+                        throwable);
+            }
+        } else if (code / 100 == 4 /* client error */) {
+            log.info(
+                    ERROR_HANDLING_REQUEST,
+                    SafeArg.of("errorInstanceId", errorInstanceId),
+                    SafeArg.of("errorName", errorType.name()),
+                    throwable);
+        } else {
+            log.error(
+                    ERROR_HANDLING_REQUEST,
+                    SafeArg.of("errorInstanceId", errorInstanceId),
+                    SafeArg.of("errorName", errorType.name()),
+                    throwable);
         }
-        return code / 100 == 4 ? LogLevel.INFO : LogLevel.ERROR;
-    }
-
-    private enum LogLevel {
-        DEBUG,
-        INFO,
-        ERROR
     }
 
     private static void setFailure(HttpServerExchange exchange, Throwable failure) {
