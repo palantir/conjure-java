@@ -16,6 +16,7 @@
 
 package com.palantir.conjure.java.undertow.runtime;
 
+import com.google.common.annotations.VisibleForTesting;
 import com.google.common.base.Splitter;
 import com.google.common.collect.ImmutableList;
 import com.palantir.conjure.java.undertow.lib.BinaryResponseBody;
@@ -255,8 +256,9 @@ final class ConjureBodySerDe implements BodySerDe {
         }
 
         /**
-         * Returns true unless the request {@link Headers#ACCEPT} header is present and lists no encoding other than the
-         * default.
+         * Returns true unless the request {@link Headers#ACCEPT} header names nothing but the default encoding. Clients
+         * that negotiate request encodings may accept other response types, for example
+         * {@code application/octet-stream}, so only clients that clearly speak nothing else are skipped.
          */
         @SuppressWarnings("ForLoopReplaceableByForEach") // performance sensitive code avoids iterator allocation
         private boolean mayAcceptNonDefaultEncoding(HttpServerExchange exchange) {
@@ -267,12 +269,10 @@ final class ConjureBodySerDe implements BodySerDe {
             if (acceptValues == null || acceptValues.isEmpty()) {
                 return true;
             }
+            String defaultContentType = encodings.get(0).encoding.getContentType();
             for (int i = 0; i < acceptValues.size(); i++) {
-                String acceptValue = acceptValues.get(i);
-                for (int j = 1; j < encodings.size(); j++) {
-                    if (acceptValue.contains(encodings.get(j).encoding.getContentType())) {
-                        return true;
-                    }
+                if (namesOtherMediaType(acceptValues.get(i), defaultContentType)) {
+                    return true;
                 }
             }
             return false;
@@ -281,6 +281,41 @@ final class ConjureBodySerDe implements BodySerDe {
         private void advertiseAcceptedRequestContentTypes(HttpServerExchange exchange) {
             exchange.getResponseHeaders().put(Headers.ACCEPT, acceptedRequestContentTypes);
         }
+    }
+
+    /** Returns true if the {@code accept} header value has a media range other than {@code mediaType}. */
+    @VisibleForTesting
+    static boolean namesOtherMediaType(String accept, String mediaType) {
+        int start = 0;
+        while (start < accept.length()) {
+            int end = accept.indexOf(',', start);
+            if (end < 0) {
+                end = accept.length();
+            }
+            if (isOtherMediaRange(accept, start, end, mediaType)) {
+                return true;
+            }
+            start = end + 1;
+        }
+        return false;
+    }
+
+    /** Returns true if the media range {@code accept[rangeStart, rangeEnd)} is not empty or {@code mediaType}. */
+    private static boolean isOtherMediaRange(String accept, int rangeStart, int rangeEnd, String mediaType) {
+        int start = rangeStart;
+        int end = accept.indexOf(';', rangeStart);
+        if (end < 0 || end > rangeEnd) {
+            end = rangeEnd;
+        }
+        while (start < end && Character.isWhitespace(accept.charAt(start))) {
+            start++;
+        }
+        while (end > start && Character.isWhitespace(accept.charAt(end - 1))) {
+            end--;
+        }
+        return end > start
+                && !(end - start == mediaType.length()
+                        && accept.regionMatches(true, start, mediaType, 0, mediaType.length()));
     }
 
     private static final class EncodingDeserializerContainer<T> {

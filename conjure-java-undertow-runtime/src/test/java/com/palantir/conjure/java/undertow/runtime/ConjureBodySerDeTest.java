@@ -29,6 +29,8 @@ import io.undertow.server.HttpServerExchange;
 import io.undertow.util.Headers;
 import java.io.IOException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 public class ConjureBodySerDeTest {
 
@@ -78,6 +80,26 @@ public class ConjureBodySerDeTest {
                 ImmutableList.of(new StubEncoding("application/json"), new StubEncoding("text/plain")));
         serializers.deserializer(TYPE).deserialize(exchange);
         assertThat(exchange.getResponseHeaders().contains(Headers.ACCEPT)).isFalse();
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {"application/octet-stream", "*/*", "application/json, text/plain;q=0", "application/json,*/*"})
+    public void testRequestDefaultContentType_acceptsOtherTypes_advertises(String accept) throws IOException {
+        HttpServerExchange exchange = HttpServerExchanges.createStub();
+        exchange.getRequestHeaders().put(Headers.CONTENT_TYPE, "application/json");
+        exchange.getRequestHeaders().put(Headers.ACCEPT, accept);
+        BodySerDe serializers = new ConjureBodySerDe(
+                ImmutableList.of(new StubEncoding("application/json"), new StubEncoding("text/plain")));
+        serializers.deserializer(TYPE).deserialize(exchange);
+        assertThat(exchange.getResponseHeaders().get(Headers.ACCEPT)).containsExactly("application/json, text/plain");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"application/json", " Application/JSON ; q=1 ", "application/json, application/json", ","})
+    public void testNamesOnlyDefaultMediaType(String accept) {
+        assertThat(ConjureBodySerDe.namesOtherMediaType(accept, "application/json"))
+                .isFalse();
     }
 
     @Test
