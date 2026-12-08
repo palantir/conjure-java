@@ -84,7 +84,13 @@ public class ConjureBodySerDeTest {
 
     @ParameterizedTest
     @ValueSource(
-            strings = {"application/octet-stream", "*/*", "application/json, text/plain;q=0", "application/json,*/*"})
+            strings = {
+                "application/octet-stream",
+                "*/*",
+                "application/json, text/plain;q=0",
+                "application/json,*/*",
+                " "
+            })
     public void testRequestDefaultContentType_acceptsOtherTypes_advertises(String accept) throws IOException {
         HttpServerExchange exchange = HttpServerExchanges.createStub();
         exchange.getRequestHeaders().put(Headers.CONTENT_TYPE, "application/json");
@@ -100,6 +106,16 @@ public class ConjureBodySerDeTest {
     public void testNamesOnlyDefaultMediaType(String accept) {
         assertThat(ConjureBodySerDe.namesOtherMediaType(accept, "application/json"))
                 .isFalse();
+    }
+
+    @Test
+    public void testRequestEncodingsSharingContentType_doesNotAdvertise() throws IOException {
+        HttpServerExchange exchange = HttpServerExchanges.createStub();
+        exchange.getRequestHeaders().put(Headers.CONTENT_TYPE, "application/json");
+        BodySerDe serializers = new ConjureBodySerDe(
+                ImmutableList.of(new StubEncoding("application/json"), new StubEncoding("application/json")));
+        serializers.deserializer(TYPE).deserialize(exchange);
+        assertThat(exchange.getResponseHeaders().contains(Headers.ACCEPT)).isFalse();
     }
 
     @Test

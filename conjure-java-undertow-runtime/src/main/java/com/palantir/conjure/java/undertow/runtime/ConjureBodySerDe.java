@@ -185,13 +185,17 @@ final class ConjureBodySerDe implements BodySerDe {
          * describe what the server accepts in requests).
          */
         private final String acceptedRequestContentTypes;
+        /** Whether clients have a choice of content type, encodings may share one. */
+        private final boolean negotiable;
 
         EncodingDeserializerRegistry(List<Encoding> encodings, TypeMarker<T> token, Optional<Endpoint> endpoint) {
             this.encodings = encodings.stream()
                     .map(encoding -> new EncodingDeserializerContainer<>(encoding, token, endpoint))
                     .collect(ImmutableList.toImmutableList());
-            this.acceptedRequestContentTypes =
-                    encodings.stream().map(Encoding::getContentType).distinct().collect(Collectors.joining(", "));
+            List<String> contentTypes =
+                    encodings.stream().map(Encoding::getContentType).distinct().collect(Collectors.toList());
+            this.acceptedRequestContentTypes = String.join(", ", contentTypes);
+            this.negotiable = contentTypes.size() > 1;
             this.optionalType = TypeMarkers.isOptional(token);
             this.marker = token;
         }
@@ -262,7 +266,7 @@ final class ConjureBodySerDe implements BodySerDe {
          */
         @SuppressWarnings("ForLoopReplaceableByForEach") // performance sensitive code avoids iterator allocation
         private boolean mayAcceptNonDefaultEncoding(HttpServerExchange exchange) {
-            if (encodings.size() < 2) {
+            if (!negotiable) {
                 return false;
             }
             HeaderValues acceptValues = exchange.getRequestHeaders().get(Headers.ACCEPT);
@@ -270,12 +274,16 @@ final class ConjureBodySerDe implements BodySerDe {
                 return true;
             }
             String defaultContentType = encodings.get(0).encoding.getContentType();
+            // An empty Accept header states no preference, the same as no header
+            boolean empty = true;
             for (int i = 0; i < acceptValues.size(); i++) {
-                if (namesOtherMediaType(acceptValues.get(i), defaultContentType)) {
+                String acceptValue = acceptValues.get(i);
+                if (namesOtherMediaType(acceptValue, defaultContentType)) {
                     return true;
                 }
+                empty &= acceptValue.isBlank();
             }
-            return false;
+            return empty;
         }
 
         private void advertiseAcceptedRequestContentTypes(HttpServerExchange exchange) {
