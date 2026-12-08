@@ -1,4 +1,8 @@
 types:
+  imports:
+    LegacyUnion:
+      external:
+        java: allexamples.com.palantir.product.UnionTypeExample
   definitions:
     default-package: com.palantir.product
     objects:
@@ -38,6 +42,7 @@ types:
         union:
           empty: EmptyObject
           children: set<NestedEmptyUnion>
+          legacy: list<LegacyUnion>
       CamelCaseUnion:
         union:
           camelCasedField: string

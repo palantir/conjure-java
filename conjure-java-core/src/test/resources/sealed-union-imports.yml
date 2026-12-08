@@ -1,0 +1,18 @@
+types:
+  imports:
+    FieldName:
+      external:
+        java: com.palantir.conjure.spec.FieldName
+    Type:
+      external:
+        java: com.palantir.conjure.spec.Type
+  conjure-imports:
+    collections: exclude-empty-collections.yml
+  definitions:
+    default-package: test.api.imports
+    objects:
+      ImportedPayload:
+        union:
+          fieldName: FieldName
+          fieldType: Type
+          mapTree: collections.RecursiveMapExample

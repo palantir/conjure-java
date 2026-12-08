@@ -27,6 +27,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.module.SimpleDeserializers;
 import com.fasterxml.jackson.databind.module.SimpleModule;
+import com.palantir.conjure.defs.Conjure;
+import com.palantir.conjure.defs.ConjureArgs;
 import com.palantir.conjure.defs.SafetyDeclarationRequirements;
 import com.palantir.conjure.defs.validator.ConjureDefinitionValidator;
 import com.palantir.conjure.java.Options;
@@ -65,6 +67,7 @@ import javax.tools.JavaCompiler;
 import javax.tools.JavaFileObject;
 import javax.tools.StandardJavaFileManager;
 import javax.tools.ToolProvider;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -75,6 +78,45 @@ final class UnionGeneratorTests {
 
     @TempDir
     Path output;
+
+    @Test
+    void roundTripsImportedUnionPayloads() throws Exception {
+        ConjureDefinition definition = Conjure.parse(ConjureArgs.builder()
+                .addDefinitions(
+                        new File("src/test/resources/sealed-union-imports.yml"),
+                        new File("src/test/resources/exclude-empty-collections.yml"))
+                .safetyDeclarations(SafetyDeclarationRequirements.ALLOWED)
+                .build());
+        try (URLClassLoader loader = generate(
+                definition,
+                Options.builder()
+                        .sealedUnions(true)
+                        .excludeEmptyCollections(true)
+                        .build())) {
+            Class<?> union = loader.loadClass("test.api.imports.ImportedPayload");
+            assertImportedPayload(union, "fieldName", "\"leaf\"", FieldName.of("leaf"));
+            assertImportedPayload(
+                    union, "fieldType", """
+                    {"list":{"itemType":{"primitive":"STRING","type":"primitive"}},"type":"list"}
+                    """, Type.list(ListType.of(Type.primitive(PrimitiveType.STRING))));
+            String tree = """
+                {"children":{"branch":{"children":{"leaf":{}}}}}
+                """;
+            assertImportedPayload(
+                    union,
+                    "mapTree",
+                    tree,
+                    JSON_MAPPER.readValue(tree, loader.loadClass("com.palantir.product.RecursiveMapExample")));
+        }
+    }
+
+    private static void assertImportedPayload(Class<?> union, String field, String payload, Object expected)
+            throws Exception {
+        String json = "{\"%s\":%s,\"type\":\"%s\"}".formatted(field, payload, field);
+        Object decoded = JSON_MAPPER.readValue(json, union);
+        assertThat(unionValue(decoded, true)).isEqualTo(expected);
+        assertThat(wireTree(JSON_MAPPER, decoded)).isEqualTo(JSON_MAPPER.readTree(json));
+    }
 
     @ParameterizedTest
     @ValueSource(ints = {0, 1, 10, 11})

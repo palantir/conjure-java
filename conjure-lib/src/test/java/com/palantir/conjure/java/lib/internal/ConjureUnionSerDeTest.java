@@ -24,6 +24,7 @@ import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
+import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.fasterxml.jackson.annotation.JsonValue;
 import com.fasterxml.jackson.core.JsonFactory;
@@ -53,6 +54,8 @@ import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
 import com.fasterxml.jackson.databind.jsontype.TypeSerializer;
 import com.fasterxml.jackson.databind.module.SimpleModule;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.databind.ser.ContextualSerializer;
 import com.sun.management.ThreadMXBean;
 import java.io.IOException;
@@ -60,6 +63,7 @@ import java.io.StringWriter;
 import java.lang.management.ManagementFactory;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.List;
@@ -903,6 +907,36 @@ final class ConjureUnionSerDeTest {
     }
 
     @Test
+    void readsSiblingUnionsAfterJacksonPolymorphicDispatch() throws IOException {
+        List<NumberVariant> numbers =
+                IntStream.range(0, 12).mapToObj(NumberVariant::new).toList();
+        ObjectNode fields = mapper.createObjectNode();
+        ArrayNode legacy = fields.putArray("legacy");
+        numbers.forEach(
+                number -> legacy.addObject().put("value", number.value()).put("type", "number"));
+        fields.putObject("next").put("value", "ok").put("type", "future");
+
+        ObjectNode typeFirst = mapper.createObjectNode().put("type", "mixed").setAll(fields);
+        ObjectNode typeLast = fields.put("type", "mixed");
+        MixedVariant expected = new MixedVariant(List.copyOf(numbers), new Unknown("future", Map.of("value", "ok")));
+        for (ObjectNode input : List.of(typeFirst, typeLast)) {
+            assertThat(mapper.readValue(mapper.writeValueAsBytes(input), SampleUnion.class))
+                    .isEqualTo(expected);
+        }
+    }
+
+    @Test
+    void bindsDirectScalarAndRecursivePayloads() throws IOException {
+        assertThat(mapper.readValue("{\"value\":\"urn:example:leaf\",\"type\":\"uri\"}", OtherUnion.class))
+                .isEqualTo(new UriVariant(URI.create("urn:example:leaf")));
+        String tree = """
+            {"value":{"type":"parent","children":[{"type":"leaf","children":[]}]},"type":"tree"}
+            """;
+        assertThat(mapper.readValue(tree, OtherUnion.class))
+                .isEqualTo(new TreeVariant(new TreeNode("parent", List.of(new TreeNode("leaf", List.of())))));
+    }
+
+    @Test
     void readsTreeAndTokenBufferInputs() throws IOException {
         for (String json :
                 List.of("{\"type\":\"known\",\"value\":\"hello\"}", "{\"value\":\"hello\",\"type\":\"known\"}")) {
@@ -978,7 +1012,7 @@ final class ConjureUnionSerDeTest {
     @JsonDeserialize(using = SampleDeserializer.class)
     @JsonSerialize(using = ConjureJacksonSupport.UnionSerializer.class)
     sealed interface SampleUnion
-            permits Known, NumberVariant, NestedVariant, AliasVariant, DelegatingVariant, Unknown {}
+            permits Known, NumberVariant, NestedVariant, AliasVariant, DelegatingVariant, MixedVariant, Unknown {}
 
     @JsonDeserialize
     @JsonSerialize
@@ -1016,6 +1050,15 @@ final class ConjureUnionSerDeTest {
     record AliasVariant(List<Alias> values) implements SampleUnion {}
 
     @JsonDeserialize
+    record MixedVariant(
+            @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
+            @JsonSubTypes(@JsonSubTypes.Type(value = NumberVariant.class, name = "number"))
+            List<OtherUnion> legacy,
+
+            SampleUnion next)
+            implements SampleUnion {}
+
+    @JsonDeserialize
     @JsonSerialize
     record DelegatingVariant(DelegateValue value) implements SampleUnion {
         @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
@@ -1028,7 +1071,17 @@ final class ConjureUnionSerDeTest {
 
     @JsonDeserialize(using = OtherDeserializer.class)
     @JsonSerialize(using = ConjureJacksonSupport.UnionSerializer.class)
-    sealed interface OtherUnion permits NumberVariant, OtherUnknown {}
+    sealed interface OtherUnion permits NumberVariant, UriVariant, TreeVariant, OtherUnknown {}
+
+    @JsonDeserialize
+    @JsonSerialize
+    record UriVariant(URI value) implements OtherUnion {}
+
+    @JsonDeserialize
+    @JsonSerialize
+    record TreeVariant(TreeNode value) implements OtherUnion {}
+
+    record TreeNode(String type, List<TreeNode> children) {}
 
     @JsonDeserialize
     @JsonSerialize
@@ -1047,7 +1100,10 @@ final class ConjureUnionSerDeTest {
 
     static final class OtherDeserializer extends ConjureJacksonSupport.UnionDeserializer<OtherUnion> {
         OtherDeserializer() {
-            super(OtherUnion.class, Map.of("number", NumberVariant.class), OtherUnknown::new);
+            super(
+                    OtherUnion.class,
+                    Map.of("number", NumberVariant.class, "uri", UriVariant.class, "tree", TreeVariant.class),
+                    OtherUnknown::new);
         }
     }
 
@@ -1062,6 +1118,8 @@ final class ConjureUnionSerDeTest {
                     NestedVariant.class,
                     "aliases",
                     AliasVariant.class,
+                    "mixed",
+                    MixedVariant.class,
                     "delegating",
                     DelegatingVariant.class));
         }
