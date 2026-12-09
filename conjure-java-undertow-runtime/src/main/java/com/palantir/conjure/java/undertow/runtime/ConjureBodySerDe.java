@@ -54,9 +54,11 @@ final class ConjureBodySerDe implements BodySerDe {
     private static final String BINARY_CONTENT_TYPE = "application/octet-stream";
     /** The Conjure wire format, which clients send until they negotiate another request content type. */
     private static final String JSON_CONTENT_TYPE = "application/json";
+
+    private static final String SMILE_CONTENT_TYPE = "application/x-jackson-smile";
     /** Request content types the Conjure wire specification defines for structured bodies. */
     private static final ImmutableSet<String> ADVERTISABLE_CONTENT_TYPES =
-            ImmutableSet.of(JSON_CONTENT_TYPE, "application/x-jackson-smile");
+            ImmutableSet.of(JSON_CONTENT_TYPE, SMILE_CONTENT_TYPE);
 
     private static final Splitter ACCEPT_VALUE_SPLITTER =
             Splitter.on(',').trimResults().omitEmptyStrings();
