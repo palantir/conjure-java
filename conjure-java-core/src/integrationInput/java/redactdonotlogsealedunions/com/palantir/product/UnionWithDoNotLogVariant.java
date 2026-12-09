@@ -5,10 +5,12 @@ import com.fasterxml.jackson.annotation.JsonAnySetter;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import com.fasterxml.jackson.annotation.JsonSetter;
-import com.fasterxml.jackson.annotation.JsonSubTypes;
-import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.fasterxml.jackson.annotation.JsonTypeName;
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
+import com.fasterxml.jackson.databind.annotation.JsonSerialize;
+import com.palantir.conjure.java.lib.internal.ConjureJacksonSupport;
 import com.palantir.logsafe.DoNotLog;
 import com.palantir.logsafe.Preconditions;
 import com.palantir.logsafe.Safe;
@@ -24,16 +26,8 @@ import javax.annotation.processing.Generated;
 
 @DoNotLog
 @Generated("com.palantir.conjure.java.types.UnionGenerator")
-@JsonTypeInfo(
-        use = JsonTypeInfo.Id.NAME,
-        include = JsonTypeInfo.As.EXISTING_PROPERTY,
-        property = "type",
-        visible = true,
-        defaultImpl = UnionWithDoNotLogVariant.Unknown.class)
-@JsonSubTypes({
-    @JsonSubTypes.Type(value = UnionWithDoNotLogVariant.SafeValue.class, name = "safeValue"),
-    @JsonSubTypes.Type(value = UnionWithDoNotLogVariant.SecretValue.class, name = "secretValue")
-})
+@JsonDeserialize(using = UnionWithDoNotLogVariant.Deserializer.class)
+@JsonSerialize(using = ConjureJacksonSupport.UnionSerializer.class)
 @JsonIgnoreProperties(ignoreUnknown = true)
 public abstract sealed class UnionWithDoNotLogVariant
         permits UnionWithDoNotLogVariant.SafeValue,
@@ -80,6 +74,9 @@ public abstract sealed class UnionWithDoNotLogVariant
     public sealed interface Known permits SafeValue, SecretValue {}
 
     @JsonTypeName("safeValue")
+    @JsonPropertyOrder("type")
+    @JsonDeserialize
+    @JsonSerialize
     public static final class SafeValue extends UnionWithDoNotLogVariant implements Known {
         private final String value;
 
@@ -125,6 +122,9 @@ public abstract sealed class UnionWithDoNotLogVariant
     }
 
     @JsonTypeName("secretValue")
+    @JsonPropertyOrder("type")
+    @JsonDeserialize
+    @JsonSerialize
     public static final class SecretValue extends UnionWithDoNotLogVariant implements Known {
         private final String value;
 
@@ -175,6 +175,9 @@ public abstract sealed class UnionWithDoNotLogVariant
         }
     }
 
+    @JsonPropertyOrder("type")
+    @JsonDeserialize
+    @JsonSerialize
     public static final class Unknown extends UnionWithDoNotLogVariant {
         private final String type;
 
@@ -232,6 +235,15 @@ public abstract sealed class UnionWithDoNotLogVariant
         @Override
         public String toString() {
             return "UnionWithDoNotLogVariant{value: UnknownWrapper{value: " + value + "}}";
+        }
+    }
+
+    static final class Deserializer extends ConjureJacksonSupport.UnionDeserializer<UnionWithDoNotLogVariant> {
+        Deserializer() {
+            super(
+                    UnionWithDoNotLogVariant.class,
+                    Map.of("safeValue", SafeValue.class, "secretValue", SecretValue.class),
+                    Unknown::new);
         }
     }
 
