@@ -44,11 +44,11 @@ com.palantir.conjure:conjure-api-objects:4.57.0 (3 constraints: a827c123)
 
 com.palantir.conjure:conjure-generator-common:4.57.0 (2 constraints: 0b14fe83)
 
-com.palantir.conjure.java.api:errors:2.84.0 (10 constraints: 93b99686)
+com.palantir.conjure.java.api:errors:2.85.0 (10 constraints: 95b9688a)
 
-com.palantir.conjure.java.api:service-config:2.84.0 (6 constraints: 4a6668e2)
+com.palantir.conjure.java.api:service-config:2.85.0 (6 constraints: 4b6680e3)
 
-com.palantir.conjure.java.api:ssl-config:2.84.0 (5 constraints: c44f1933)
+com.palantir.conjure.java.api:ssl-config:2.85.0 (5 constraints: c64f9134)
 
 com.palantir.conjure.java.runtime:client-config:8.53.0 (6 constraints: ba6bc82f)
 
@@ -98,7 +98,7 @@ com.palantir.safethreadlocalrandom:safe-thread-local-random:0.16.0 (1 constraint
 
 com.palantir.syntactic-paths:syntactic-paths:0.25.0 (2 constraints: f8132382)
 
-com.palantir.tokens:auth-tokens:4.15.0 (5 constraints: 675428a3)
+com.palantir.tokens:auth-tokens:4.15.0 (5 constraints: 6854d6a3)
 
 com.palantir.tracing:tracing:6.44.0 (8 constraints: 7c7e7c17)
 
@@ -232,7 +232,7 @@ com.netflix.feign:feign-jackson:8.18.0 (1 constraints: c718909e)
 
 com.palantir.conjure:conjure-core:4.57.0 (1 constraints: 4205603b)
 
-com.palantir.conjure.java.api:test-utils:2.84.0 (1 constraints: 4005573b)
+com.palantir.conjure.java.api:test-utils:2.85.0 (1 constraints: 41055a3b)
 
 com.palantir.conjure.java.runtime:conjure-java-annotations:8.53.0 (1 constraints: c618919e)
 
