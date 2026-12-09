@@ -94,15 +94,7 @@ public final class AliasGenerator {
                         .returns(aliasTypeName)
                         .addStatement("return value")
                         .build())
-                .addMethod(MethodSpec.methodBuilder("toString")
-                        .addModifiers(Modifier.PUBLIC)
-                        .addAnnotation(Override.class)
-                        .addAnnotations(redactValue ? ImmutableList.of() : safetyAnnotations)
-                        .returns(String.class)
-                        .addCode(primitiveSafeToString(
-                                aliasTypeName,
-                                options.redactToStringDoNotLog() && safety.equals(Optional.of(LogSafety.DO_NOT_LOG))))
-                        .build());
+                .addMethod(createToString(aliasTypeName, safetyAnnotations, redactValue));
 
         if (typeDef.getAlias().accept(BeanGenerator.FieldRequiresMemoizedHashCode.INSTANCE)) {
             // only use memoized hashCode for complex alias types
@@ -506,14 +498,21 @@ public final class AliasGenerator {
         return builder.build();
     }
 
-    private static CodeBlock primitiveSafeToString(TypeName aliasTypeName, boolean redact) {
-        if (redact) {
-            return CodeBlocks.statement("return $S", "REDACTED");
+    private static MethodSpec createToString(
+            TypeName aliasTypeName, List<AnnotationSpec> safetyAnnotations, boolean redactValue) {
+        MethodSpec.Builder builder = MethodSpec.methodBuilder("toString")
+                .addModifiers(Modifier.PUBLIC)
+                .addAnnotation(Override.class)
+                .returns(String.class);
+        if (redactValue) {
+            return builder.addStatement("return $S", "REDACTED").build();
         }
+        builder.addAnnotations(safetyAnnotations);
         if (Primitives.isPrimitive(aliasTypeName)) {
-            return CodeBlocks.statement("return $T.valueOf(value)", String.class);
+            return builder.addStatement("return $T.valueOf(value)", String.class)
+                    .build();
         }
-        return CodeBlocks.statement("return value.toString()");
+        return builder.addStatement("return value.toString()").build();
     }
 
     private static final class ComparableVisitor implements Type.Visitor<Optional<MethodSpec>> {
