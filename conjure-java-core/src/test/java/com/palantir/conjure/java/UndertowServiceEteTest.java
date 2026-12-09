@@ -292,12 +292,49 @@ public final class UndertowServiceEteTest extends TestBase {
     }
 
     @Test
-    public void testJsonOnlyClientDoesNotGetAcceptedRequestContentTypes() throws Exception {
+    public void testJsonOnlyClientAdvertisesAcceptedRequestContentTypes() throws Exception {
         HttpURLConnection connection = postNotNullBody(
                 "application/json", "application/json", "\"Hello, World!\"".getBytes(StandardCharsets.UTF_8));
         assertThat(connection.getResponseCode()).isEqualTo(200);
-        assertThat(connection.getHeaderField(HttpHeaders.ACCEPT)).isNull();
+        assertThat(connection.getHeaderField(HttpHeaders.ACCEPT))
+                .isEqualTo("application/json, application/x-jackson-smile");
         connection.getInputStream().close();
+    }
+
+    @Test
+    public void testJsonRequestWithCharsetAdvertisesAcceptedRequestContentTypes() throws Exception {
+        HttpURLConnection connection = postNotNullBody(
+                "application/json; charset=utf-8", "\"Hello, World!\"".getBytes(StandardCharsets.UTF_8));
+        assertThat(connection.getResponseCode()).isEqualTo(200);
+        assertThat(connection.getHeaderField(HttpHeaders.ACCEPT))
+                .isEqualTo("application/json, application/x-jackson-smile");
+        connection.getInputStream().close();
+    }
+
+    @Test
+    public void testBinaryRequestDoesNotAdvertiseAcceptedRequestContentTypes() throws Exception {
+        HttpURLConnection accepted = postBinaryBody("application/octet-stream");
+        assertThat(accepted.getResponseCode()).isEqualTo(200);
+        assertThat(accepted.getHeaderField(HttpHeaders.ACCEPT)).isNull();
+        accepted.getInputStream().close();
+
+        HttpURLConnection rejected = postBinaryBody("application/json");
+        assertThat(rejected.getResponseCode()).isEqualTo(415);
+        assertThat(rejected.getHeaderField(HttpHeaders.ACCEPT)).isNull();
+        rejected.getErrorStream().close();
+    }
+
+    private static HttpURLConnection postBinaryBody(String contentType) throws IOException {
+        HttpURLConnection connection = openConnectionToTestApi("/binary");
+        connection.setRequestMethod("POST");
+        connection.setRequestProperty(
+                HttpHeaders.AUTHORIZATION, AuthHeader.valueOf("authHeader").toString());
+        connection.setRequestProperty(HttpHeaders.CONTENT_TYPE, contentType);
+        connection.setDoOutput(true);
+        try (OutputStream requestBody = connection.getOutputStream()) {
+            requestBody.write(new byte[] {1, 2, 3});
+        }
+        return connection;
     }
 
     private static HttpURLConnection postNotNullBody(String contentType, byte[] contents) throws IOException {

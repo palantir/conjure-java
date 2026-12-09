@@ -16,7 +16,6 @@
 
 package com.palantir.conjure.java.undertow.runtime;
 
-import com.google.common.annotations.VisibleForTesting;
 import com.google.common.base.Splitter;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSet;
@@ -43,7 +42,6 @@ import java.io.InputStream;
 import java.io.PushbackInputStream;
 import java.util.List;
 import java.util.Optional;
-import java.util.stream.Collectors;
 import javax.annotation.Nullable;
 import org.xnio.IoUtils;
 
@@ -66,6 +64,17 @@ final class ConjureBodySerDe implements BodySerDe {
     private final List<Encoding> encodings;
 
     /**
+     * Request content types these encodings accept, sent as an {@link Headers#ACCEPT} response header so clients can
+     * switch to a more efficient request encoding (RFC 9110 section 12.5.1 permits {@code Accept} on responses to
+     * describe what the server accepts in requests). Only content types the Conjure wire specification defines
+     * are listed, so other registered encodings such as CBOR are not advertised. Null if there are none.
+     */
+    private final @Nullable String acceptedRequestContentTypes;
+
+    /** Whether clients have a choice of advertised content type, encodings may share one. */
+    private final boolean negotiable;
+
+    /**
      * Selects the first (based on input order) of the provided encodings that
      * {@link Encoding#supportsContentType supports} the serialization format {@link Headers#ACCEPT accepted} by a given
      * request, or the first serializer if no such serializer can be found.
@@ -75,6 +84,13 @@ final class ConjureBodySerDe implements BodySerDe {
         this.encodings =
                 encodings.stream().map(LazilyInitializedEncoding::new).collect(ImmutableList.toImmutableList());
         Preconditions.checkArgument(encodings.size() > 0, "At least one Encoding is required");
+        List<String> contentTypes = encodings.stream()
+                .map(Encoding::getContentType)
+                .filter(ADVERTISABLE_CONTENT_TYPES::contains)
+                .distinct()
+                .toList();
+        this.acceptedRequestContentTypes = contentTypes.isEmpty() ? null : String.join(", ", contentTypes);
+        this.negotiable = contentTypes.size() > 1;
     }
 
     @Override
@@ -89,12 +105,14 @@ final class ConjureBodySerDe implements BodySerDe {
 
     @Override
     public <T> Deserializer<T> deserializer(TypeMarker<T> token) {
-        return new EncodingDeserializerRegistry<>(encodings, token, Optional.empty());
+        return new EncodingDeserializerRegistry<>(
+                encodings, token, Optional.empty(), acceptedRequestContentTypes, negotiable);
     }
 
     @Override
     public <T> Deserializer<T> deserializer(TypeMarker<T> token, Endpoint endpoint) {
-        return new EncodingDeserializerRegistry<>(encodings, token, Optional.of(endpoint));
+        return new EncodingDeserializerRegistry<>(
+                encodings, token, Optional.of(endpoint), acceptedRequestContentTypes, negotiable);
     }
 
     @Override
@@ -188,28 +206,20 @@ final class ConjureBodySerDe implements BodySerDe {
         private final List<EncodingDeserializerContainer<T>> encodings;
         private final boolean optionalType;
         private final TypeMarker<T> marker;
-
-        /**
-         * Request content types this endpoint accepts, sent as an {@link Headers#ACCEPT} response header so clients can
-         * switch to a more efficient request encoding (RFC 9110 section 12.5.1 permits {@code Accept} on responses to
-         * describe what the server accepts in requests). Only content types the Conjure wire specification defines
-         * are listed, so other registered encodings such as CBOR are not advertised. Null if there are none.
-         */
         private final @Nullable String acceptedRequestContentTypes;
-        /** Whether clients have a choice of advertised content type, encodings may share one. */
         private final boolean negotiable;
 
-        EncodingDeserializerRegistry(List<Encoding> encodings, TypeMarker<T> token, Optional<Endpoint> endpoint) {
+        EncodingDeserializerRegistry(
+                List<Encoding> encodings,
+                TypeMarker<T> token,
+                Optional<Endpoint> endpoint,
+                @Nullable String acceptedRequestContentTypes,
+                boolean negotiable) {
             this.encodings = encodings.stream()
                     .map(encoding -> new EncodingDeserializerContainer<>(encoding, token, endpoint))
                     .collect(ImmutableList.toImmutableList());
-            List<String> contentTypes = encodings.stream()
-                    .map(Encoding::getContentType)
-                    .filter(ADVERTISABLE_CONTENT_TYPES::contains)
-                    .distinct()
-                    .collect(Collectors.toList());
-            this.acceptedRequestContentTypes = contentTypes.isEmpty() ? null : String.join(", ", contentTypes);
-            this.negotiable = contentTypes.size() > 1;
+            this.acceptedRequestContentTypes = acceptedRequestContentTypes;
+            this.negotiable = negotiable;
             this.optionalType = TypeMarkers.isOptional(token);
             this.marker = token;
         }
@@ -258,12 +268,10 @@ final class ConjureBodySerDe implements BodySerDe {
             for (int i = 0; i < encodings.size(); i++) {
                 EncodingDeserializerContainer<T> container = encodings.get(i);
                 if (container.encoding.supportsContentType(contentType)) {
-                    // Only advertise to clients sending JSON, which every Conjure client can send before it has
-                    // negotiated anything else. Clients that send another encoding have negotiated, and clients whose
-                    // Accept header lists only JSON are unlikely to produce anything else, so the header would only
-                    // cost bytes. Requests without an Accept header (for example to endpoints that return no body)
-                    // are still advertised to.
-                    if (container.json && mayAcceptNonJsonEncoding(exchange)) {
+                    // Only advertise to clients sending JSON, which every Conjure client sends before it has
+                    // negotiated anything else. Clients that send another encoding have negotiated, so the header
+                    // would only cost bytes.
+                    if (negotiable && container.json) {
                         advertiseAcceptedRequestContentTypes(exchange);
                     }
                     return container;
@@ -274,73 +282,11 @@ final class ConjureBodySerDe implements BodySerDe {
                     "Unsupported Content-Type", SafeArg.of("Content-Type", contentType));
         }
 
-        /**
-         * Returns true unless the request {@link Headers#ACCEPT} header names nothing but JSON. Clients
-         * that negotiate request encodings may accept other response types, for example
-         * {@code application/octet-stream}, so only clients that clearly speak nothing else are skipped.
-         */
-        @SuppressWarnings("ForLoopReplaceableByForEach") // performance sensitive code avoids iterator allocation
-        private boolean mayAcceptNonJsonEncoding(HttpServerExchange exchange) {
-            if (!negotiable) {
-                return false;
-            }
-            HeaderValues acceptValues = exchange.getRequestHeaders().get(Headers.ACCEPT);
-            if (acceptValues == null || acceptValues.isEmpty()) {
-                return true;
-            }
-            // An empty Accept header states no preference, the same as no header
-            boolean empty = true;
-            for (int i = 0; i < acceptValues.size(); i++) {
-                String acceptValue = acceptValues.get(i);
-                if (namesOtherMediaType(acceptValue, JSON_CONTENT_TYPE)) {
-                    return true;
-                }
-                empty &= acceptValue.isBlank();
-            }
-            return empty;
-        }
-
         private void advertiseAcceptedRequestContentTypes(HttpServerExchange exchange) {
             if (acceptedRequestContentTypes != null) {
                 exchange.getResponseHeaders().put(Headers.ACCEPT, acceptedRequestContentTypes);
             }
         }
-    }
-
-    /** Returns true if the {@code accept} header value has a media range other than {@code mediaType}. */
-    @VisibleForTesting
-    static boolean namesOtherMediaType(String accept, String mediaType) {
-        int start = 0;
-        while (start < accept.length()) {
-            int end = accept.indexOf(',', start);
-            if (end < 0) {
-                end = accept.length();
-            }
-            if (isOtherMediaRange(accept, start, end, mediaType)) {
-                return true;
-            }
-            start = end + 1;
-        }
-        return false;
-    }
-
-    /** Returns true if the media range {@code accept[rangeStart, rangeEnd)} is not empty or {@code mediaType}. */
-    private static boolean isOtherMediaRange(String accept, int rangeStart, int rangeEnd, String mediaType) {
-        int start = rangeStart;
-        int end = rangeStart;
-        // Search only this range for parameters, the rest of the header is scanned by later ranges
-        while (end < rangeEnd && accept.charAt(end) != ';') {
-            end++;
-        }
-        while (start < end && Character.isWhitespace(accept.charAt(start))) {
-            start++;
-        }
-        while (end > start && Character.isWhitespace(accept.charAt(end - 1))) {
-            end--;
-        }
-        return end > start
-                && !(end - start == mediaType.length()
-                        && accept.regionMatches(true, start, mediaType, 0, mediaType.length()));
     }
 
     private static final class EncodingDeserializerContainer<T> {
