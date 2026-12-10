@@ -261,6 +261,102 @@ public final class UndertowServiceEteTest extends TestBase {
     }
 
     @Test
+    public void testJsonRequestAdvertisesAcceptedRequestContentTypes() throws Exception {
+        HttpURLConnection connection =
+                postNotNullBody("application/json", "\"Hello, World!\"".getBytes(StandardCharsets.UTF_8));
+        assertThat(connection.getResponseCode()).isEqualTo(200);
+        assertThat(connection.getHeaderField(HttpHeaders.ACCEPT))
+                .isEqualTo("application/json, application/x-jackson-smile");
+        connection.getInputStream().close();
+    }
+
+    @Test
+    public void testSmileRequestDoesNotAdvertiseAcceptedRequestContentTypes() throws Exception {
+        ObjectMapper smileMapper = ObjectMappers.newSmileClientObjectMapper();
+        HttpURLConnection connection =
+                postNotNullBody("application/x-jackson-smile", smileMapper.writeValueAsBytes("Hello, World!"));
+        assertThat(connection.getResponseCode()).isEqualTo(200);
+        assertThat(connection.getHeaderField(HttpHeaders.ACCEPT)).isNull();
+        try (InputStream responseBody = connection.getInputStream()) {
+            assertThat(smileMapper.readValue(responseBody, String.class)).isEqualTo("Hello, World!");
+        }
+    }
+
+    @Test
+    public void testUnsupportedRequestContentTypeAdvertisesAcceptedRequestContentTypes() throws Exception {
+        HttpURLConnection connection = postNotNullBody("text/plain", "Hello, World!".getBytes(StandardCharsets.UTF_8));
+        assertThat(connection.getResponseCode()).isEqualTo(415);
+        assertThat(connection.getHeaderField(HttpHeaders.ACCEPT))
+                .isEqualTo("application/json, application/x-jackson-smile");
+        connection.getErrorStream().close();
+    }
+
+    @Test
+    public void testJsonOnlyClientAdvertisesAcceptedRequestContentTypes() throws Exception {
+        HttpURLConnection connection = postNotNullBody(
+                "application/json", "application/json", "\"Hello, World!\"".getBytes(StandardCharsets.UTF_8));
+        assertThat(connection.getResponseCode()).isEqualTo(200);
+        assertThat(connection.getHeaderField(HttpHeaders.ACCEPT))
+                .isEqualTo("application/json, application/x-jackson-smile");
+        connection.getInputStream().close();
+    }
+
+    @Test
+    public void testJsonRequestWithCharsetAdvertisesAcceptedRequestContentTypes() throws Exception {
+        HttpURLConnection connection = postNotNullBody(
+                "application/json; charset=utf-8", "\"Hello, World!\"".getBytes(StandardCharsets.UTF_8));
+        assertThat(connection.getResponseCode()).isEqualTo(200);
+        assertThat(connection.getHeaderField(HttpHeaders.ACCEPT))
+                .isEqualTo("application/json, application/x-jackson-smile");
+        connection.getInputStream().close();
+    }
+
+    @Test
+    public void testBinaryRequestDoesNotAdvertiseAcceptedRequestContentTypes() throws Exception {
+        HttpURLConnection accepted = postBinaryBody("application/octet-stream");
+        assertThat(accepted.getResponseCode()).isEqualTo(200);
+        assertThat(accepted.getHeaderField(HttpHeaders.ACCEPT)).isNull();
+        accepted.getInputStream().close();
+
+        HttpURLConnection rejected = postBinaryBody("application/json");
+        assertThat(rejected.getResponseCode()).isEqualTo(415);
+        assertThat(rejected.getHeaderField(HttpHeaders.ACCEPT)).isNull();
+        rejected.getErrorStream().close();
+    }
+
+    private static HttpURLConnection postBinaryBody(String contentType) throws IOException {
+        HttpURLConnection connection = openConnectionToTestApi("/binary");
+        connection.setRequestMethod("POST");
+        connection.setRequestProperty(
+                HttpHeaders.AUTHORIZATION, AuthHeader.valueOf("authHeader").toString());
+        connection.setRequestProperty(HttpHeaders.CONTENT_TYPE, contentType);
+        connection.setDoOutput(true);
+        try (OutputStream requestBody = connection.getOutputStream()) {
+            requestBody.write(new byte[] {1, 2, 3});
+        }
+        return connection;
+    }
+
+    private static HttpURLConnection postNotNullBody(String contentType, byte[] contents) throws IOException {
+        return postNotNullBody(contentType, "application/x-jackson-smile, application/json", contents);
+    }
+
+    private static HttpURLConnection postNotNullBody(String contentType, String accept, byte[] contents)
+            throws IOException {
+        HttpURLConnection connection = openConnectionToTestApi("/base/notNullBody");
+        connection.setRequestMethod("POST");
+        connection.setRequestProperty(
+                HttpHeaders.AUTHORIZATION, AuthHeader.valueOf("authHeader").toString());
+        connection.setRequestProperty(HttpHeaders.CONTENT_TYPE, contentType);
+        connection.setRequestProperty(HttpHeaders.ACCEPT, accept);
+        connection.setDoOutput(true);
+        try (OutputStream requestBody = connection.getOutputStream()) {
+            requestBody.write(contents);
+        }
+        return connection;
+    }
+
+    @Test
     public void testContentLengthSet() throws Exception {
         // postString method
         HttpURLConnection connection = openConnectionToTestApi("/base/notNullBody");
