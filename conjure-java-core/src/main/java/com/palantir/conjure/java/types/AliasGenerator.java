@@ -81,7 +81,9 @@ public final class AliasGenerator {
 
         List<FieldSpec> fields = List.of(FieldSpec.builder(aliasTypeName, "value", Modifier.PRIVATE, Modifier.FINAL)
                 .build());
-        boolean redactValue = options.redactToStringDoNotLog() && safety.equals(Optional.of(LogSafety.DO_NOT_LOG));
+        DoNotLogToStringRendering toStringRendering = safety.equals(Optional.of(LogSafety.DO_NOT_LOG))
+                ? DoNotLogToStringRendering.from(options)
+                : DoNotLogToStringRendering.NONE;
         TypeSpec.Builder spec = TypeSpec.classBuilder(prefixedTypeName.getName())
                 .addAnnotations(computedSafetyAnnotations)
                 .addAnnotation(ConjureAnnotations.getConjureGeneratedAnnotation(AliasGenerator.class))
@@ -94,7 +96,7 @@ public final class AliasGenerator {
                         .returns(aliasTypeName)
                         .addStatement("return value")
                         .build())
-                .addMethod(createToString(aliasTypeName, safetyAnnotations, redactValue));
+                .addMethod(createToString(thisClass, aliasTypeName, safetyAnnotations, toStringRendering));
 
         if (typeDef.getAlias().accept(BeanGenerator.FieldRequiresMemoizedHashCode.INSTANCE)) {
             // only use memoized hashCode for complex alias types
@@ -499,15 +501,21 @@ public final class AliasGenerator {
     }
 
     private static MethodSpec createToString(
-            TypeName aliasTypeName, List<AnnotationSpec> safetyAnnotations, boolean redactValue) {
+            ClassName thisClass,
+            TypeName aliasTypeName,
+            List<AnnotationSpec> safetyAnnotations,
+            DoNotLogToStringRendering rendering) {
         MethodSpec.Builder builder = MethodSpec.methodBuilder("toString")
                 .addModifiers(Modifier.PUBLIC)
                 .addAnnotation(Override.class)
                 .returns(String.class);
-        if (redactValue) {
-            return builder.addStatement("return $S", "REDACTED").build();
+        if (rendering != DoNotLogToStringRendering.REDACT) {
+            builder.addAnnotations(safetyAnnotations);
         }
-        builder.addAnnotations(safetyAnnotations);
+        if (rendering.enabled()) {
+            return builder.addStatement("return $L", rendering.render(thisClass, CodeBlock.of("value")))
+                    .build();
+        }
         if (Primitives.isPrimitive(aliasTypeName)) {
             return builder.addStatement("return $T.valueOf(value)", String.class)
                     .build();

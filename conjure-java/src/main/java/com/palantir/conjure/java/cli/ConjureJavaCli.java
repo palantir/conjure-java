@@ -277,6 +277,14 @@ public final class ConjureJavaCli implements Runnable {
                         + " representation including @DoNotLog values for the rare debugging cases that need it.")
         private boolean redactToStringDoNotLog;
 
+        @CommandLine.Option(
+                names = "--auditToStringDoNotLog",
+                defaultValue = "false",
+                description = "Generated toString methods render @DoNotLog-annotated field values unchanged, but log"
+                        + " each distinct call site once so callers that depend on the text can be found before"
+                        + " enabling --redactToStringDoNotLog.")
+        private boolean auditToStringDoNotLog;
+
         @SuppressWarnings("unused")
         @CommandLine.Unmatched
         private List<String> unmatchedOptions;
@@ -356,6 +364,7 @@ public final class ConjureJavaCli implements Runnable {
                             .sealedUnions(sealedUnions)
                             .sealedUnionVisitors(sealedUnionVisitors)
                             .redactToStringDoNotLog(redactToStringDoNotLog)
+                            .auditToStringDoNotLog(auditToStringDoNotLog)
                             .build())
                     .build();
         }

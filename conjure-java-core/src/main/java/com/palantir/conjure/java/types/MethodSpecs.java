@@ -34,7 +34,6 @@ import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
-import java.util.Set;
 import java.util.stream.Collector;
 import javax.annotation.Nullable;
 import javax.lang.model.element.Modifier;
@@ -184,20 +183,20 @@ public final class MethodSpecs {
     }
 
     static MethodSpec createToString(String thisClassName, List<FieldName> fieldNames) {
-        return createToString(thisClassName, fieldNames, Set.of());
+        return createToString(thisClassName, fieldNames, DoNotLogToStringRendering.Fields.NONE);
     }
 
     /**
-     * Creates a {@code toString} method that renders fields listed in {@code redactedFieldNames} as the literal string
-     * {@code REDACTED} instead of the field's actual value. All other fields are rendered normally.
+     * Creates a {@code toString} method that renders the fields in {@code doNotLogFields} through the conjure-lib
+     * DoNotLog hook. All other fields are rendered directly.
      */
     static MethodSpec createToString(
-            String thisClassName, List<FieldName> fieldNames, Set<FieldName> redactedFieldNames) {
+            String thisClassName, List<FieldName> fieldNames, DoNotLogToStringRendering.Fields doNotLogFields) {
         return MethodSpec.methodBuilder("toString")
                 .addAnnotation(Override.class)
                 .addModifiers(Modifier.PUBLIC)
                 .returns(ClassName.get(String.class))
-                .addCode(buildToStringBody(thisClassName, fieldNames, redactedFieldNames))
+                .addCode(buildToStringBody(thisClassName, fieldNames, doNotLogFields))
                 .build();
     }
 
@@ -209,41 +208,41 @@ public final class MethodSpecs {
         return MethodSpec.methodBuilder("dangerousToString")
                 .addModifiers(Modifier.PUBLIC)
                 .returns(ClassName.get(String.class))
-                .addCode(buildToStringBody(thisClassName, fieldNames, Set.of()))
+                .addCode(buildToStringBody(thisClassName, fieldNames, DoNotLogToStringRendering.Fields.NONE))
                 .build();
     }
 
     private static CodeBlock buildToStringBody(
-            String thisClassName, List<FieldName> fieldNames, Set<FieldName> redactedFieldNames) {
+            String thisClassName, List<FieldName> fieldNames, DoNotLogToStringRendering.Fields doNotLogFields) {
         if (fieldNames.isEmpty()) {
             return CodeBlock.builder()
                     .addStatement("return $S", thisClassName + "{}")
                     .build();
         }
         return CodeBlock.builder()
-                .addStatement("return $L", toStringConcatenation(thisClassName, fieldNames, redactedFieldNames))
+                .addStatement("return $L", toStringConcatenation(thisClassName, fieldNames, doNotLogFields))
                 .build();
     }
 
     private static CodeBlock toStringConcatenation(
-            String thisClassName, List<FieldName> fieldNames, Set<FieldName> redactedFieldNames) {
+            String thisClassName, List<FieldName> fieldNames, DoNotLogToStringRendering.Fields doNotLogFields) {
         checkState(!fieldNames.isEmpty(), "String concatenation is only necessary if there are fields");
         FieldName firstField = fieldNames.get(0);
-        boolean firstRedacted = redactedFieldNames.contains(firstField);
         CodeBlock.Builder builder = CodeBlock.builder()
-                .add("$S\n", thisClassName + '{' + firstField.get() + ": " + (firstRedacted ? "REDACTED" : ""));
-        if (!firstRedacted) {
-            builder.add(" + $N", JavaNameSanitizer.sanitize(firstField));
-        }
+                .add("$S\n", thisClassName + '{' + firstField.get() + ": ")
+                .add(" + $L", renderField(firstField, doNotLogFields));
         for (int i = 1; i < fieldNames.size(); i++) {
             FieldName fieldName = fieldNames.get(i);
-            boolean redacted = redactedFieldNames.contains(fieldName);
-            builder.add(" + $S", ", " + fieldName.get() + ": " + (redacted ? "REDACTED" : ""));
-            if (!redacted) {
-                builder.add(" + $N", JavaNameSanitizer.sanitize(fieldName));
-            }
+            builder.add(" + $S", ", " + fieldName.get() + ": ").add(" + $L", renderField(fieldName, doNotLogFields));
         }
         return builder.add(" + '}'").build();
+    }
+
+    private static CodeBlock renderField(FieldName fieldName, DoNotLogToStringRendering.Fields doNotLogFields) {
+        CodeBlock field = CodeBlock.of("$N", JavaNameSanitizer.sanitize(fieldName));
+        return doNotLogFields.contains(fieldName)
+                ? doNotLogFields.rendering().render(doNotLogFields.owner(), field)
+                : field;
     }
 
     private static CodeBlock createHashInput(FieldSpec field) {

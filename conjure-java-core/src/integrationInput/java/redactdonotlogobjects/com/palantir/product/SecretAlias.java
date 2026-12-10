@@ -2,6 +2,7 @@ package redactdonotlogobjects.com.palantir.product;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
+import com.palantir.conjure.java.lib.internal.DoNotLogToString;
 import com.palantir.logsafe.DoNotLog;
 import com.palantir.logsafe.Preconditions;
 import javax.annotation.Nonnull;
@@ -24,7 +25,7 @@ public final class SecretAlias implements Comparable<SecretAlias> {
 
     @Override
     public String toString() {
-        return "REDACTED";
+        return DoNotLogToString.redact(SecretAlias.class, value);
     }
 
     @Override

@@ -195,7 +195,8 @@ public final class BeanGenerator {
             Options options) {
         List<FieldName> allFieldNames =
                 fields.stream().map(EnrichedField::fieldName).collect(Collectors.toList());
-        Set<FieldName> redactedFieldNames = options.redactToStringDoNotLog()
+        DoNotLogToStringRendering rendering = DoNotLogToStringRendering.from(options);
+        Set<FieldName> doNotLogFieldNames = rendering.enabled()
                 ? fields.stream()
                         .filter(field -> safetyEvaluator
                                 .getUsageTimeSafety(field.conjureDef())
@@ -203,18 +204,22 @@ public final class BeanGenerator {
                         .map(EnrichedField::fieldName)
                         .collect(Collectors.toUnmodifiableSet())
                 : Set.of();
-        ImmutableList<AnnotationSpec> toStringSafety = redactedFieldNames.isEmpty()
-                ? safety
-                : ConjureAnnotations.safety(fields.stream()
-                        .filter(field -> !redactedFieldNames.contains(field.fieldName()))
-                        .map(EnrichedField::conjureDef)
-                        .map(field -> safetyEvaluator.evaluate(field.getType(), field.getSafety()))
-                        .reduce(Optional.of(LogSafety.SAFE), SafetyEvaluator::combine));
+        // Only redaction hides values, so audited fields keep the type's safety.
+        ImmutableList<AnnotationSpec> toStringSafety =
+                rendering != DoNotLogToStringRendering.REDACT || doNotLogFieldNames.isEmpty()
+                        ? safety
+                        : ConjureAnnotations.safety(fields.stream()
+                                .filter(field -> !doNotLogFieldNames.contains(field.fieldName()))
+                                .map(EnrichedField::conjureDef)
+                                .map(field -> safetyEvaluator.evaluate(field.getType(), field.getSafety()))
+                                .reduce(Optional.of(LogSafety.SAFE), SafetyEvaluator::combine));
+        DoNotLogToStringRendering.Fields doNotLogFields = new DoNotLogToStringRendering.Fields(
+                ClassName.get(prefixedName.getPackage(), prefixedName.getName()), doNotLogFieldNames, rendering);
         typeBuilder.addMethod(
-                MethodSpecs.createToString(prefixedName.getName(), allFieldNames, redactedFieldNames).toBuilder()
+                MethodSpecs.createToString(prefixedName.getName(), allFieldNames, doNotLogFields).toBuilder()
                         .addAnnotations(toStringSafety)
                         .build());
-        if (options.redactToStringDoNotLog()) {
+        if (rendering.enabled()) {
             typeBuilder.addMethod(MethodSpecs.createDangerousToString(prefixedName.getName(), allFieldNames).toBuilder()
                     .addAnnotations(safety)
                     .build());
@@ -233,7 +238,7 @@ public final class BeanGenerator {
                 .addAnnotations(safety)
                 .build());
 
-        if (options.redactToStringDoNotLog()) {
+        if (DoNotLogToStringRendering.from(options).enabled()) {
             typeBuilder.addMethod(
                     MethodSpecs.createDangerousToString(prefixedName.getName(), Collections.emptyList()).toBuilder()
                             .addAnnotations(safety)
