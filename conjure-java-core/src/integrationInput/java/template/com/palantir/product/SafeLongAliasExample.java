@@ -3,6 +3,7 @@ package template.com.palantir.product;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
 import com.palantir.conjure.java.lib.SafeLong;
+import com.palantir.conjure.java.lib.internal.ConjureAlias;
 import com.palantir.logsafe.Preconditions;
 import com.palantir.logsafe.Safe;
 import javax.annotation.Nonnull;
@@ -11,13 +12,14 @@ import javax.annotation.processing.Generated;
 
 @Safe
 @Generated("com.palantir.conjure.java.types.AliasGenerator")
-public final class SafeLongAliasExample implements Comparable<SafeLongAliasExample> {
+public final class SafeLongAliasExample implements Comparable<SafeLongAliasExample>, ConjureAlias<SafeLong> {
     private final @Safe SafeLong value;
 
     private SafeLongAliasExample(@Nonnull @Safe SafeLong value) {
         this.value = Preconditions.checkNotNull(value, "value cannot be null");
     }
 
+    @Override
     @JsonValue
     public @Safe SafeLong get() {
         return value;

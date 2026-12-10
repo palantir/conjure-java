@@ -2,6 +2,7 @@ package exceptionthrowingdialogueinterfaces.com.palantir.product;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
+import com.palantir.conjure.java.lib.internal.ConjureAlias;
 import com.palantir.logsafe.Preconditions;
 import com.palantir.logsafe.Safe;
 import java.util.Optional;
@@ -11,7 +12,7 @@ import javax.annotation.processing.Generated;
 
 @Safe
 @Generated("com.palantir.conjure.java.types.AliasGenerator")
-public final class OptionalAlias {
+public final class OptionalAlias implements ConjureAlias<Optional<String>> {
     private static final OptionalAlias EMPTY = new OptionalAlias();
 
     private final Optional<@Safe String> value;
@@ -24,6 +25,7 @@ public final class OptionalAlias {
         this(Optional.empty());
     }
 
+    @Override
     @JsonValue
     public Optional<@Safe String> get() {
         return value;

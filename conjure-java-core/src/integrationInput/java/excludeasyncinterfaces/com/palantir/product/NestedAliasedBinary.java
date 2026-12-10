@@ -2,19 +2,21 @@ package excludeasyncinterfaces.com.palantir.product;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
+import com.palantir.conjure.java.lib.internal.ConjureAlias;
 import com.palantir.logsafe.Preconditions;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import javax.annotation.processing.Generated;
 
 @Generated("com.palantir.conjure.java.types.AliasGenerator")
-public final class NestedAliasedBinary {
+public final class NestedAliasedBinary implements ConjureAlias<AliasedBinary> {
     private final AliasedBinary value;
 
     private NestedAliasedBinary(@Nonnull AliasedBinary value) {
         this.value = Preconditions.checkNotNull(value, "value cannot be null");
     }
 
+    @Override
     @JsonValue
     public AliasedBinary get() {
         return value;

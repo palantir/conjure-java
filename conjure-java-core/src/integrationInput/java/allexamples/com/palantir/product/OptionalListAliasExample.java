@@ -2,6 +2,7 @@ package allexamples.com.palantir.product;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
+import com.palantir.conjure.java.lib.internal.ConjureAlias;
 import com.palantir.logsafe.Preconditions;
 import java.util.List;
 import java.util.Optional;
@@ -10,7 +11,7 @@ import javax.annotation.Nullable;
 import javax.annotation.processing.Generated;
 
 @Generated("com.palantir.conjure.java.types.AliasGenerator")
-public final class OptionalListAliasExample {
+public final class OptionalListAliasExample implements ConjureAlias<Optional<List<String>>> {
     private static final OptionalListAliasExample EMPTY = new OptionalListAliasExample();
 
     private final Optional<List<String>> value;
@@ -25,6 +26,7 @@ public final class OptionalListAliasExample {
         this(Optional.empty());
     }
 
+    @Override
     @JsonValue
     public Optional<List<String>> get() {
         return value;

@@ -2,6 +2,7 @@ package excludeemptycollections.com.palantir.product;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
+import com.palantir.conjure.java.lib.internal.ConjureAlias;
 import com.palantir.logsafe.Preconditions;
 import java.util.Collections;
 import java.util.List;
@@ -10,7 +11,7 @@ import javax.annotation.Nullable;
 import javax.annotation.processing.Generated;
 
 @Generated("com.palantir.conjure.java.types.AliasGenerator")
-public final class CollectionsTestAliasList {
+public final class CollectionsTestAliasList implements ConjureAlias<List<Integer>> {
     private static final CollectionsTestAliasList EMPTY = new CollectionsTestAliasList();
 
     private final List<Integer> value;
@@ -25,6 +26,7 @@ public final class CollectionsTestAliasList {
         this(Collections.emptyList());
     }
 
+    @Override
     @JsonValue
     public List<Integer> get() {
         return value;
