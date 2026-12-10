@@ -2,19 +2,22 @@ package allexamples.com.palantir.product;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
+import com.palantir.conjure.java.lib.internal.ConjureAlias;
 import com.palantir.logsafe.Preconditions;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import javax.annotation.processing.Generated;
 
 @Generated("com.palantir.conjure.java.types.AliasGenerator")
-public final class AliasOfUuidAliasExample implements Comparable<AliasOfUuidAliasExample> {
+public final class AliasOfUuidAliasExample
+        implements Comparable<AliasOfUuidAliasExample>, ConjureAlias<UuidAliasExample> {
     private final UuidAliasExample value;
 
     private AliasOfUuidAliasExample(@Nonnull UuidAliasExample value) {
         this.value = Preconditions.checkNotNull(value, "value cannot be null");
     }
 
+    @Override
     @JsonValue
     public UuidAliasExample get() {
         return value;

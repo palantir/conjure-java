@@ -2,6 +2,7 @@ package template.com.palantir.product;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
+import com.palantir.conjure.java.lib.internal.ConjureAlias;
 import com.palantir.logsafe.Preconditions;
 import java.util.Map;
 import java.util.Optional;
@@ -10,7 +11,7 @@ import javax.annotation.Nullable;
 import javax.annotation.processing.Generated;
 
 @Generated("com.palantir.conjure.java.types.AliasGenerator")
-public final class OptionalMapAliasExample {
+public final class OptionalMapAliasExample implements ConjureAlias<Optional<Map<String, Object>>> {
     private static final OptionalMapAliasExample EMPTY = new OptionalMapAliasExample();
 
     private final Optional<Map<String, Object>> value;
@@ -25,6 +26,7 @@ public final class OptionalMapAliasExample {
         this(Optional.empty());
     }
 
+    @Override
     @JsonValue
     public Optional<Map<String, Object>> get() {
         return value;

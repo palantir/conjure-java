@@ -3,6 +3,7 @@ package excludeemptycollections.com.palantir.product;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
+import com.palantir.conjure.java.lib.internal.ConjureAlias;
 import com.palantir.logsafe.Preconditions;
 import java.util.Collections;
 import java.util.LinkedHashSet;
@@ -12,7 +13,7 @@ import javax.annotation.Nullable;
 import javax.annotation.processing.Generated;
 
 @Generated("com.palantir.conjure.java.types.AliasGenerator")
-public final class CollectionsTestAliasSet {
+public final class CollectionsTestAliasSet implements ConjureAlias<Set<Integer>> {
     private static final CollectionsTestAliasSet EMPTY = new CollectionsTestAliasSet();
 
     private final Set<Integer> value;
@@ -27,6 +28,7 @@ public final class CollectionsTestAliasSet {
         this(Collections.emptySet());
     }
 
+    @Override
     @JsonValue
     public Set<Integer> get() {
         return value;

@@ -2,6 +2,7 @@ package template.com.palantir.product;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
+import com.palantir.conjure.java.lib.internal.ConjureAlias;
 import com.palantir.logsafe.Preconditions;
 import java.util.Optional;
 import java.util.Set;
@@ -10,7 +11,7 @@ import javax.annotation.Nullable;
 import javax.annotation.processing.Generated;
 
 @Generated("com.palantir.conjure.java.types.AliasGenerator")
-public final class OptionalSetAliasExample {
+public final class OptionalSetAliasExample implements ConjureAlias<Optional<Set<String>>> {
     private static final OptionalSetAliasExample EMPTY = new OptionalSetAliasExample();
 
     private final Optional<Set<String>> value;
@@ -25,6 +26,7 @@ public final class OptionalSetAliasExample {
         this(Optional.empty());
     }
 
+    @Override
     @JsonValue
     public Optional<Set<String>> get() {
         return value;

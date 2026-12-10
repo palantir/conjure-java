@@ -2,6 +2,7 @@ package template.com.palantir.product;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
+import com.palantir.conjure.java.lib.internal.ConjureAlias;
 import com.palantir.logsafe.DoNotLog;
 import com.palantir.logsafe.Preconditions;
 import com.palantir.tokens.auth.BearerToken;
@@ -11,13 +12,14 @@ import javax.annotation.processing.Generated;
 
 @DoNotLog
 @Generated("com.palantir.conjure.java.types.AliasGenerator")
-public final class BearerTokenAliasExample {
+public final class BearerTokenAliasExample implements ConjureAlias<BearerToken> {
     private final BearerToken value;
 
     private BearerTokenAliasExample(@Nonnull BearerToken value) {
         this.value = Preconditions.checkNotNull(value, "value cannot be null");
     }
 
+    @Override
     @JsonValue
     public BearerToken get() {
         return value;

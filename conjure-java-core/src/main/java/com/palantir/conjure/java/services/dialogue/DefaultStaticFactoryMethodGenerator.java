@@ -19,6 +19,7 @@ import com.google.common.base.CaseFormat;
 import com.google.common.collect.ImmutableMap;
 import com.palantir.conjure.java.Options;
 import com.palantir.conjure.java.api.errors.ConjureErrorParameterFormats;
+import com.palantir.conjure.java.lib.internal.ConjureAliases;
 import com.palantir.conjure.java.services.Auth;
 import com.palantir.conjure.java.util.ErrorGenerationUtils;
 import com.palantir.conjure.java.util.Packages;
@@ -587,8 +588,9 @@ public final class DefaultStaticFactoryMethodGenerator implements StaticFactoryM
 
             @Override
             public CodeBlock visitExternal(ExternalReference value) {
-                // TODO(forozco): we could probably do something smarter than just calling toString
-                return CodeBlock.of("$L.$L($S, $T.toString($L));", "_request", method, key, Objects.class, argName);
+                // The external type may be an alias generated for another API, whose toString may redact its value.
+                return CodeBlock.of(
+                        "$L.$L($S, $T.toPlainString($L));", "_request", method, key, ConjureAliases.class, argName);
             }
 
             @Override

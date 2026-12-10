@@ -2,6 +2,7 @@ package template.com.palantir.product;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
+import com.palantir.conjure.java.lib.internal.ConjureAlias;
 import com.palantir.logsafe.Preconditions;
 import com.palantir.logsafe.Unsafe;
 import java.util.OptionalDouble;
@@ -11,7 +12,7 @@ import javax.annotation.processing.Generated;
 
 @Unsafe
 @Generated("com.palantir.conjure.java.types.AliasGenerator")
-public final class OptionalDoubleAlias {
+public final class OptionalDoubleAlias implements ConjureAlias<OptionalDouble> {
     private static final OptionalDoubleAlias EMPTY = new OptionalDoubleAlias();
 
     private final @Unsafe OptionalDouble value;
@@ -24,6 +25,7 @@ public final class OptionalDoubleAlias {
         this(OptionalDouble.empty());
     }
 
+    @Override
     @JsonValue
     public @Unsafe OptionalDouble get() {
         return value;

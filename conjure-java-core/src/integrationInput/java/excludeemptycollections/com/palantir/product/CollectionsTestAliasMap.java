@@ -2,6 +2,7 @@ package excludeemptycollections.com.palantir.product;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
+import com.palantir.conjure.java.lib.internal.ConjureAlias;
 import com.palantir.logsafe.Preconditions;
 import java.util.Collections;
 import java.util.Map;
@@ -10,7 +11,7 @@ import javax.annotation.Nullable;
 import javax.annotation.processing.Generated;
 
 @Generated("com.palantir.conjure.java.types.AliasGenerator")
-public final class CollectionsTestAliasMap {
+public final class CollectionsTestAliasMap implements ConjureAlias<Map<String, Integer>> {
     private static final CollectionsTestAliasMap EMPTY = new CollectionsTestAliasMap();
 
     private final Map<String, Integer> value;
@@ -25,6 +26,7 @@ public final class CollectionsTestAliasMap {
         this(Collections.emptyMap());
     }
 
+    @Override
     @JsonValue
     public Map<String, Integer> get() {
         return value;

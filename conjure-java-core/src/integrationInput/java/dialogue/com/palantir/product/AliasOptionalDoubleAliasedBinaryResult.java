@@ -2,6 +2,7 @@ package dialogue.com.palantir.product;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
+import com.palantir.conjure.java.lib.internal.ConjureAlias;
 import com.palantir.logsafe.Preconditions;
 import java.util.Optional;
 import javax.annotation.Nonnull;
@@ -9,7 +10,7 @@ import javax.annotation.Nullable;
 import javax.annotation.processing.Generated;
 
 @Generated("com.palantir.conjure.java.types.AliasGenerator")
-public final class AliasOptionalDoubleAliasedBinaryResult {
+public final class AliasOptionalDoubleAliasedBinaryResult implements ConjureAlias<Optional<DoubleAliasedBinaryResult>> {
     private static final AliasOptionalDoubleAliasedBinaryResult EMPTY = new AliasOptionalDoubleAliasedBinaryResult();
 
     private final Optional<DoubleAliasedBinaryResult> value;
@@ -22,6 +23,7 @@ public final class AliasOptionalDoubleAliasedBinaryResult {
         this(Optional.empty());
     }
 
+    @Override
     @JsonValue
     public Optional<DoubleAliasedBinaryResult> get() {
         return value;

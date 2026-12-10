@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonSetter;
 import com.fasterxml.jackson.annotation.JsonValue;
 import com.fasterxml.jackson.annotation.Nulls;
+import com.palantir.conjure.java.lib.internal.ConjureAlias;
 import com.palantir.logsafe.Preconditions;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -13,7 +14,7 @@ import javax.annotation.Nullable;
 import javax.annotation.processing.Generated;
 
 @Generated("com.palantir.conjure.java.types.AliasGenerator")
-public final class ExampleDefensiveAliasedMap {
+public final class ExampleDefensiveAliasedMap implements ConjureAlias<Map<String, Boolean>> {
     private static final ExampleDefensiveAliasedMap EMPTY = new ExampleDefensiveAliasedMap();
 
     private final Map<String, Boolean> value;
@@ -28,6 +29,7 @@ public final class ExampleDefensiveAliasedMap {
         this(Collections.emptyMap());
     }
 
+    @Override
     @JsonValue
     public Map<String, Boolean> get() {
         return value;
