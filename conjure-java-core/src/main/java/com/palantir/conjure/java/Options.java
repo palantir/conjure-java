@@ -252,6 +252,18 @@ public interface Options {
         return false;
     }
 
+    /**
+     * If enabled, {@code toString} methods render {@code @DoNotLog} values unchanged, but through a conjure-lib hook that
+     * logs each distinct call site once. This finds code that depends on the rendered text before enabling
+     * {@link #redactToStringDoNotLog()}. Objects and unions also get a {@code dangerousToString} method so callers can
+     * migrate ahead of redaction. Has no effect when {@link #redactToStringDoNotLog()} is enabled, which reports call
+     * sites itself.
+     */
+    @Value.Default
+    default boolean auditToStringDoNotLog() {
+        return false;
+    }
+
     Optional<String> packagePrefix();
 
     Optional<String> apiVersion();

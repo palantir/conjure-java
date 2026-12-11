@@ -6,6 +6,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonSetter;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.google.errorprone.annotations.CheckReturnValue;
+import com.palantir.conjure.java.lib.internal.DoNotLogToString;
 import com.palantir.logsafe.DoNotLog;
 import com.palantir.logsafe.Preconditions;
 import com.palantir.logsafe.Safe;
@@ -88,8 +89,8 @@ public final class ObjectWithDoNotLogField {
     @Override
     @Unsafe
     public String toString() {
-        return "ObjectWithDoNotLogField{safeString: " + safeString + ", unsafeInt: " + unsafeInt
-                + ", secretToken: REDACTED" + '}';
+        return "ObjectWithDoNotLogField{safeString: " + safeString + ", unsafeInt: " + unsafeInt + ", secretToken: "
+                + DoNotLogToString.redact(ObjectWithDoNotLogField.class, secretToken) + '}';
     }
 
     @DoNotLog

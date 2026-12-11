@@ -175,7 +175,7 @@ public final class UnionGenerator {
                     .addType(generateUnknownWrapper(unionClass, visitorClass, options))
                     .addType(generateDeserializer(unionClass, deserializerClass, typeDef.getUnion()));
 
-            if (options.redactToStringDoNotLog()) {
+            if (DoNotLogToStringRendering.from(options).enabled()) {
                 typeBuilder.addMethod(
                         dangerousToString().addStatement("return toString()").build());
             }
@@ -243,7 +243,7 @@ public final class UnionGenerator {
                         .addAnnotations(safety)
                         .build());
 
-        if (options.redactToStringDoNotLog()) {
+        if (DoNotLogToStringRendering.from(options).enabled()) {
             typeBuilder.addMethod(dangerousToString()
                     .addStatement(
                             "return $S + $N.dangerousToString() + '}'",
@@ -275,18 +275,21 @@ public final class UnionGenerator {
      * sealedUnions implementation.
      */
     private static MethodSpec createLegacyToStringForSealedUnions(
-            ClassName baseClassName, ClassName wrapperClassName, boolean redactValue) {
+            ClassName baseClassName,
+            ClassName wrapperClassName,
+            ClassName variantClass,
+            DoNotLogToStringRendering rendering) {
         String prefix = baseClassName.simpleName() + '{' + VALUE_FIELD_NAME + ": " + wrapperClassName.simpleName() + '{'
                 + VALUE_FIELD_NAME + ": ";
-        CodeBlock.Builder body = CodeBlock.builder().add("return $S\n", prefix + (redactValue ? "REDACTED" : ""));
-        if (!redactValue) {
-            body.add(" + $N", VALUE_FIELD_NAME);
-        }
         return MethodSpec.methodBuilder("toString")
                 .addAnnotation(Override.class)
                 .addModifiers(Modifier.PUBLIC)
                 .returns(ClassName.get(String.class))
-                .addCode(body.add(" + \"}}\";").build())
+                .addCode(CodeBlock.builder()
+                        .add("return $S\n", prefix)
+                        .add(" + $L", rendering.render(variantClass, CodeBlock.of("$N", VALUE_FIELD_NAME)))
+                        .add(" + \"}}\";")
+                        .build())
                 .build();
     }
 
@@ -990,7 +993,7 @@ public final class UnionGenerator {
                 .addParameter(visitor)
                 .returns(TYPE_VARIABLE)
                 .build());
-        if (options.redactToStringDoNotLog()) {
+        if (DoNotLogToStringRendering.from(options).enabled()) {
             baseBuilder.addMethod(dangerousToString()
                     .addModifiers(Modifier.DEFAULT)
                     .addStatement("return toString()")
@@ -1016,10 +1019,10 @@ public final class UnionGenerator {
                 .map(memberTypeDef -> {
                     boolean isDeprecated = memberTypeDef.getDeprecated().isPresent();
                     FieldName memberName = sanitizeUnknown(memberTypeDef.getFieldName());
-                    boolean redactValue = options.redactToStringDoNotLog()
-                            && safetyEvaluator
-                                    .getUsageTimeSafety(memberTypeDef)
-                                    .equals(Optional.of(LogSafety.DO_NOT_LOG));
+                    DoNotLogToStringRendering valueRendering =
+                            safetyEvaluator.getUsageTimeSafety(memberTypeDef).equals(Optional.of(LogSafety.DO_NOT_LOG))
+                                    ? DoNotLogToStringRendering.from(options)
+                                    : DoNotLogToStringRendering.NONE;
                     TypeName memberType = typeMapper.getClassName(memberTypeDef.getType());
                     ClassName wrapperClass = options.sealedUnions()
                             ? sealedVariantClass(baseClass, memberTypeDef.getFieldName())
@@ -1104,15 +1107,24 @@ public final class UnionGenerator {
                             .addMethod(
                                     options.sealedUnions()
                                             ? createLegacyToStringForSealedUnions(
-                                                    baseClass, peerWrapperClass(baseClass, memberName), redactValue)
+                                                    baseClass,
+                                                    peerWrapperClass(baseClass, memberName),
+                                                    wrapperClass,
+                                                    valueRendering)
                                             : MethodSpecs.createToString(
                                                     wrapperClass.simpleName(),
                                                     wrapperFieldNames,
-                                                    redactValue ? Set.copyOf(wrapperFieldNames) : Set.of()));
-                    if (redactValue) {
+                                                    new DoNotLogToStringRendering.Fields(
+                                                            wrapperClass,
+                                                            Set.copyOf(wrapperFieldNames),
+                                                            valueRendering)));
+                    if (valueRendering.enabled()) {
                         MethodSpec unredacted = options.sealedUnions()
                                 ? createLegacyToStringForSealedUnions(
-                                        baseClass, peerWrapperClass(baseClass, memberName), false)
+                                        baseClass,
+                                        peerWrapperClass(baseClass, memberName),
+                                        wrapperClass,
+                                        DoNotLogToStringRendering.NONE)
                                 : MethodSpecs.createToString(wrapperClass.simpleName(), wrapperFieldNames);
                         typeBuilder.addMethod(dangerousToString()
                                 .addAnnotation(Override.class)
@@ -1324,7 +1336,10 @@ public final class UnionGenerator {
                 .addMethod(
                         options.sealedUnions()
                                 ? createLegacyToStringForSealedUnions(
-                                        baseClass, baseClass.peerClass(UNKNOWN_WRAPPER_CLASS_NAME), false)
+                                        baseClass,
+                                        baseClass.peerClass(UNKNOWN_WRAPPER_CLASS_NAME),
+                                        wrapperClass,
+                                        DoNotLogToStringRendering.NONE)
                                 : MethodSpecs.createToString(
                                         wrapperClass.simpleName(),
                                         fields.stream()

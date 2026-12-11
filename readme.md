@@ -58,6 +58,9 @@ The recommended way to use conjure-java is via a build tool like [gradle-conjure
                       Uses sealed classes for union type generation.
         --sealedUnionVisitors
                       If --sealedUnions is enabled, this flag enables visitor generation for back-compatibility.
+        --auditToStringDoNotLog
+                      Generated toString methods render @DoNotLog values unchanged, but log each distinct call site
+                      once, to find callers that depend on the rendered text before enabling --redactToStringDoNotLog.
 
 ### Known Tag Values
 

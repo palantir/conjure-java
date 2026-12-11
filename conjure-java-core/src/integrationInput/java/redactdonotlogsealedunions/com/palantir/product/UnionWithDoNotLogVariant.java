@@ -11,6 +11,7 @@ import com.fasterxml.jackson.annotation.JsonTypeName;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import com.palantir.conjure.java.lib.internal.ConjureJacksonSupport;
+import com.palantir.conjure.java.lib.internal.DoNotLogToString;
 import com.palantir.logsafe.DoNotLog;
 import com.palantir.logsafe.Preconditions;
 import com.palantir.logsafe.Safe;
@@ -165,7 +166,8 @@ public abstract sealed class UnionWithDoNotLogVariant
 
         @Override
         public String toString() {
-            return "UnionWithDoNotLogVariant{value: SecretValueWrapper{value: REDACTED" + "}}";
+            return "UnionWithDoNotLogVariant{value: SecretValueWrapper{value: "
+                    + DoNotLogToString.redact(SecretValue.class, value) + "}}";
         }
 
         @DoNotLog
