@@ -50,29 +50,29 @@ com.palantir.conjure.java.api:service-config:2.85.0 (6 constraints: 50668ce5)
 
 com.palantir.conjure.java.api:ssl-config:2.85.0 (5 constraints: c94f2f35)
 
-com.palantir.conjure.java.runtime:client-config:8.54.0 (6 constraints: bd6b6932)
+com.palantir.conjure.java.runtime:client-config:8.54.0 (6 constraints: c06bfc32)
 
 com.palantir.conjure.java.runtime:conjure-java-jackson-optimizations:8.54.0 (1 constraints: 871cd0a4)
 
-com.palantir.conjure.java.runtime:conjure-java-jackson-serialization:8.54.0 (4 constraints: 374a3923)
+com.palantir.conjure.java.runtime:conjure-java-jackson-serialization:8.54.0 (4 constraints: 384a3c23)
 
-com.palantir.conjure.java.runtime:keystores:8.54.0 (3 constraints: 1f2ab45f)
+com.palantir.conjure.java.runtime:keystores:8.54.0 (3 constraints: 202ab75f)
 
 com.palantir.deadlines:deadlines:0.32.0 (2 constraints: 9d14d5ab)
 
-com.palantir.dialogue:dialogue-apache-hc5-client:6.63.0 (2 constraints: 7d29cb01)
+com.palantir.dialogue:dialogue-apache-hc5-client:6.64.0 (2 constraints: 7e29ce01)
 
-com.palantir.dialogue:dialogue-blocking-channels:6.63.0 (2 constraints: dd23ddb3)
+com.palantir.dialogue:dialogue-blocking-channels:6.64.0 (2 constraints: df2311b4)
 
-com.palantir.dialogue:dialogue-clients:6.63.0 (1 constraints: 4105643b)
+com.palantir.dialogue:dialogue-clients:6.64.0 (1 constraints: 4205673b)
 
-com.palantir.dialogue:dialogue-core:6.63.0 (3 constraints: 7f3d91e1)
+com.palantir.dialogue:dialogue-core:6.64.0 (3 constraints: 813dc7e1)
 
-com.palantir.dialogue:dialogue-futures:6.63.0 (3 constraints: d4333cbf)
+com.palantir.dialogue:dialogue-futures:6.64.0 (3 constraints: d733cebf)
 
-com.palantir.dialogue:dialogue-serde:6.63.0 (3 constraints: bd2e8da3)
+com.palantir.dialogue:dialogue-serde:6.64.0 (3 constraints: bf2e08a4)
 
-com.palantir.dialogue:dialogue-target:6.63.0 (7 constraints: fe7802b2)
+com.palantir.dialogue:dialogue-target:6.64.0 (7 constraints: 047932b5)
 
 com.palantir.goethe:goethe:0.32.0 (1 constraints: 3705313b)
 
