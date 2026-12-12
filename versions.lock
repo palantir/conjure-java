@@ -146,7 +146,7 @@ jakarta.annotation:jakarta.annotation-api:2.1.1 (6 constraints: cd5ca708)
 
 jakarta.ws.rs:jakarta.ws.rs-api:4.0.0 (16 constraints: 64222106)
 
-joda-time:joda-time:2.15.1 (2 constraints: 691b1a71)
+joda-time:joda-time:2.15.2 (2 constraints: 6a1b5971)
 
 org.apache.commons:commons-lang3:3.22.0 (3 constraints: f3216af7)
 
