@@ -78,7 +78,7 @@ com.palantir.goethe:goethe:0.32.0 (1 constraints: 3705313b)
 
 com.palantir.human-readable-types:human-readable-types:1.21.0 (1 constraints: 3605303b)
 
-com.palantir.javapoet:javapoet:0.23.0 (2 constraints: 2b113aee)
+com.palantir.javapoet:javapoet:0.24.0 (2 constraints: 2c1161ee)
 
 com.palantir.refreshable:refreshable:2.21.0 (3 constraints: 2c347df6)
 
