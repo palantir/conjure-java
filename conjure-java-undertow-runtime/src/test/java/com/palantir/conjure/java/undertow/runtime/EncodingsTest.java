@@ -25,6 +25,8 @@ import static org.mockito.Mockito.verify;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonSetter;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
+import com.palantir.conjure.java.lib.Bytes;
+import com.palantir.conjure.java.serialization.ObjectMappers;
 import com.palantir.conjure.java.undertow.lib.TypeMarker;
 import com.palantir.logsafe.Preconditions;
 import com.palantir.logsafe.exceptions.SafeIllegalArgumentException;
@@ -33,10 +35,13 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 final class EncodingsTest {
@@ -203,6 +208,72 @@ final class EncodingsTest {
                 .isTrue();
         assertThat(smile.supportsContentType("Application/x-jackson-smile")).isTrue();
         assertThat(smile.supportsContentType("application/unknown")).isFalse();
+    }
+
+    @Test
+    void any_deserializesDifferentlyBetweenJsonAndSmile() throws IOException {
+        UUID id = UUID.fromString("550e8400-e29b-41d4-a716-446655440000");
+        Map<String, Object> request = Map.of(
+                "uuid",
+                id,
+                "bytes",
+                Bytes.from(new byte[] {1, 2, 3}),
+                "nan",
+                Double.NaN,
+                "float",
+                1.5f,
+                "bigDecimal",
+                new BigDecimal("1.25"));
+
+        TypeMarker<Map<String, Object>> mapOfAny = new TypeMarker<>() {};
+
+        // Call #1: Dialogue sends JSON -> Undertow deserializes JSON
+        byte[] jsonWire = ObjectMappers.newClientObjectMapper().writeValueAsBytes(request);
+        Map<String, Object> fromJson = json.deserializer(mapOfAny).deserialize(new ByteArrayInputStream(jsonWire));
+
+        // Call #2: Dialogue sends Smile -> Undertow deserializes Smile
+        byte[] smileWire = ObjectMappers.newClientSmileMapper().writeValueAsBytes(request);
+        Map<String, Object> fromSmile = smile.deserializer(mapOfAny).deserialize(new ByteArrayInputStream(smileWire));
+        Map<String, Object> fromSmileAgain =
+                smile.deserializer(mapOfAny).deserialize(new ByteArrayInputStream(smileWire));
+
+        // 1. Different Java types on the server for the exact same client request
+        assertThat(fromJson.get("uuid")).isInstanceOf(String.class).isEqualTo(id.toString());
+        assertThat(fromSmile.get("uuid")).isInstanceOf(byte[].class);
+
+        assertThat(fromJson.get("bytes")).isInstanceOf(String.class).isEqualTo("AQID");
+        assertThat(fromSmile.get("bytes")).isInstanceOf(byte[].class);
+
+        assertThat(fromJson.get("nan")).isInstanceOf(String.class).isEqualTo("NaN");
+        assertThat(fromSmile.get("nan")).isInstanceOf(Double.class).isEqualTo(Double.NaN);
+
+        assertThat(fromJson.get("float")).isInstanceOf(Double.class).isEqualTo(1.5d);
+        assertThat(fromSmile.get("float")).isInstanceOf(Float.class).isEqualTo(1.5f);
+
+        assertThat(fromJson.get("bigDecimal")).isInstanceOf(Double.class).isEqualTo(1.25d);
+        assertThat(fromSmile.get("bigDecimal")).isInstanceOf(BigDecimal.class).isEqualTo(new BigDecimal("1.25"));
+
+        // 2. Two identical Smile requests are not .equals() (byte[] identity equality)
+        assertThat(fromSmile).isNotEqualTo(fromSmileAgain);
+
+        // 3. Re-serializing to JSON silently corrupts UUID into Base64
+        String jsonReencoded = ObjectMappers.newServerObjectMapper().writeValueAsString(fromJson.get("uuid"));
+        String smileReencoded = ObjectMappers.newServerObjectMapper().writeValueAsString(fromSmile.get("uuid"));
+        assertThat(jsonReencoded).isEqualTo("\"550e8400-e29b-41d4-a716-446655440000\"");
+        assertThat(smileReencoded).isEqualTo("\"VQ6EAOKbQdSnFkRmVUQAAA==\"");
+    }
+
+    @Test
+    void externalImport_stringFallback_silentlyCorruptsUuidToBase64InSmile() throws IOException {
+        UUID id = UUID.fromString("550e8400-e29b-41d4-a716-446655440000");
+
+        byte[] jsonWire = ObjectMappers.newClientObjectMapper().writeValueAsBytes(id);
+        assertThat(json.deserializer(new TypeMarker<String>() {}).deserialize(new ByteArrayInputStream(jsonWire)))
+                .isEqualTo("550e8400-e29b-41d4-a716-446655440000");
+
+        byte[] smileWire = ObjectMappers.newClientSmileMapper().writeValueAsBytes(id);
+        assertThat(smile.deserializer(new TypeMarker<String>() {}).deserialize(new ByteArrayInputStream(smileWire)))
+                .isEqualTo("VQ6EAOKbQdSnFkRmVUQAAA==");
     }
 
     private static InputStream asStream(String data) {
