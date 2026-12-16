@@ -2,6 +2,7 @@ package defensivenullablecollections.com.palantir.product;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
+import com.palantir.conjure.java.lib.internal.ConjureAlias;
 import com.palantir.conjure.java.lib.internal.ConjureCollections;
 import com.palantir.logsafe.Preconditions;
 import java.util.Collections;
@@ -11,7 +12,7 @@ import javax.annotation.Nullable;
 import javax.annotation.processing.Generated;
 
 @Generated("com.palantir.conjure.java.types.AliasGenerator")
-public final class ExampleDefensiveAliasedPrimitiveList {
+public final class ExampleDefensiveAliasedPrimitiveList implements ConjureAlias<List<Double>> {
     private static final ExampleDefensiveAliasedPrimitiveList EMPTY = new ExampleDefensiveAliasedPrimitiveList();
 
     private final List<Double> value;
@@ -26,6 +27,7 @@ public final class ExampleDefensiveAliasedPrimitiveList {
         this(Collections.emptyList());
     }
 
+    @Override
     @JsonValue
     public List<Double> get() {
         return value;

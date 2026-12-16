@@ -2,6 +2,7 @@ package dialogue.com.palantir.product;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
+import com.palantir.conjure.java.lib.internal.ConjureAlias;
 import com.palantir.logsafe.Preconditions;
 import com.palantir.logsafe.Safe;
 import javax.annotation.Nonnull;
@@ -10,13 +11,15 @@ import javax.annotation.processing.Generated;
 
 @Safe
 @Generated("com.palantir.conjure.java.types.AliasGenerator")
-public final class NestedStringAliasExample implements Comparable<NestedStringAliasExample> {
+public final class NestedStringAliasExample
+        implements Comparable<NestedStringAliasExample>, ConjureAlias<StringAliasExample> {
     private final StringAliasExample value;
 
     private NestedStringAliasExample(@Nonnull StringAliasExample value) {
         this.value = Preconditions.checkNotNull(value, "value cannot be null");
     }
 
+    @Override
     @JsonValue
     public StringAliasExample get() {
         return value;

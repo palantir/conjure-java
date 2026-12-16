@@ -2,19 +2,21 @@ package template.com.palantir.product;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
+import com.palantir.conjure.java.lib.internal.ConjureAlias;
 import com.palantir.logsafe.Preconditions;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import javax.annotation.processing.Generated;
 
 @Generated("com.palantir.conjure.java.types.AliasGenerator")
-public final class BinaryAliasTwo {
+public final class BinaryAliasTwo implements ConjureAlias<BinaryAliasOne> {
     private final BinaryAliasOne value;
 
     private BinaryAliasTwo(@Nonnull BinaryAliasOne value) {
         this.value = Preconditions.checkNotNull(value, "value cannot be null");
     }
 
+    @Override
     @JsonValue
     public BinaryAliasOne get() {
         return value;

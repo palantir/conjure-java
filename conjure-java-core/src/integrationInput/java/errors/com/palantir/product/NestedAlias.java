@@ -2,6 +2,7 @@ package errors.com.palantir.product;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
+import com.palantir.conjure.java.lib.internal.ConjureAlias;
 import com.palantir.logsafe.Preconditions;
 import com.palantir.logsafe.Safe;
 import javax.annotation.Nonnull;
@@ -10,13 +11,14 @@ import javax.annotation.processing.Generated;
 
 @Safe
 @Generated("com.palantir.conjure.java.types.AliasGenerator")
-public final class NestedAlias implements Comparable<NestedAlias> {
+public final class NestedAlias implements Comparable<NestedAlias>, ConjureAlias<StringAliasEx> {
     private final StringAliasEx value;
 
     private NestedAlias(@Nonnull StringAliasEx value) {
         this.value = Preconditions.checkNotNull(value, "value cannot be null");
     }
 
+    @Override
     @JsonValue
     public StringAliasEx get() {
         return value;

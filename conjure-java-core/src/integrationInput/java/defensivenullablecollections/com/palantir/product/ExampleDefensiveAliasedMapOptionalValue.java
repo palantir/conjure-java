@@ -2,6 +2,7 @@ package defensivenullablecollections.com.palantir.product;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
+import com.palantir.conjure.java.lib.internal.ConjureAlias;
 import com.palantir.logsafe.Preconditions;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -12,7 +13,7 @@ import javax.annotation.Nullable;
 import javax.annotation.processing.Generated;
 
 @Generated("com.palantir.conjure.java.types.AliasGenerator")
-public final class ExampleDefensiveAliasedMapOptionalValue {
+public final class ExampleDefensiveAliasedMapOptionalValue implements ConjureAlias<Map<String, Optional<String>>> {
     private static final ExampleDefensiveAliasedMapOptionalValue EMPTY = new ExampleDefensiveAliasedMapOptionalValue();
 
     private final Map<String, Optional<String>> value;
@@ -27,6 +28,7 @@ public final class ExampleDefensiveAliasedMapOptionalValue {
         this(Collections.emptyMap());
     }
 
+    @Override
     @JsonValue
     public Map<String, Optional<String>> get() {
         return value;

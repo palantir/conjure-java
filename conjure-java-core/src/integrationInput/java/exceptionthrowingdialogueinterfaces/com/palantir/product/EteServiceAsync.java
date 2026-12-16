@@ -3,6 +3,7 @@ package exceptionthrowingdialogueinterfaces.com.palantir.product;
 import com.google.common.util.concurrent.ListenableFuture;
 import com.palantir.conjure.java.lib.SafeLong;
 import com.palantir.conjure.java.lib.internal.ClientEndpoint;
+import com.palantir.conjure.java.lib.internal.ConjureAliases;
 import com.palantir.dialogue.Channel;
 import com.palantir.dialogue.ConjureRuntime;
 import com.palantir.dialogue.Deserializer;
@@ -700,7 +701,7 @@ public interface EteServiceAsync {
             public ListenableFuture<Long> externalLongPath(AuthHeader authHeader, long param) {
                 Request.Builder _request = Request.builder();
                 _request.putHeaderParams("Authorization", authHeader.toString());
-                _request.putPathParams("param", Objects.toString(param));
+                _request.putPathParams("param", ConjureAliases.toPlainString(param));
                 if (_runtime.bodySerDe().errorParameterFormat().isPresent()) {
                     _request.putHeaderParams(
                             "Accept-Conjure-Error-Parameter-Format",
@@ -715,7 +716,7 @@ public interface EteServiceAsync {
                 Request.Builder _request = Request.builder();
                 _request.putHeaderParams("Authorization", authHeader.toString());
                 if (param.isPresent()) {
-                    _request.putQueryParams("param", Objects.toString(param.get()));
+                    _request.putQueryParams("param", ConjureAliases.toPlainString(param.get()));
                 }
                 if (_runtime.bodySerDe().errorParameterFormat().isPresent()) {
                     _request.putHeaderParams(
@@ -831,7 +832,7 @@ public interface EteServiceAsync {
                 Request.Builder _request = Request.builder();
                 _request.putHeaderParams("Authorization", authHeader.toString());
                 if (query.isPresent()) {
-                    _request.putQueryParams("query", Objects.toString(query.get()));
+                    _request.putQueryParams("query", ConjureAliases.toPlainString(query.get()));
                 }
                 if (_runtime.bodySerDe().errorParameterFormat().isPresent()) {
                     _request.putHeaderParams(
@@ -952,7 +953,7 @@ public interface EteServiceAsync {
                 _request.putHeaderParams("Authorization", authHeader.toString());
                 if (input.isPresent()) {
                     _request.putQueryParams(
-                            "input", Objects.toString(input.get().get()));
+                            "input", ConjureAliases.toPlainString(input.get().get()));
                 }
                 if (_runtime.bodySerDe().errorParameterFormat().isPresent()) {
                     _request.putHeaderParams(
@@ -977,7 +978,7 @@ public interface EteServiceAsync {
                     _request.putQueryParams("strings", _plainSerDe.serializeString(stringsElement.get()));
                 }
                 for (long longsElement : longs) {
-                    _request.putQueryParams("longs", Objects.toString(longsElement));
+                    _request.putQueryParams("longs", ConjureAliases.toPlainString(longsElement));
                 }
                 for (int intsElement : ints) {
                     _request.putQueryParams("ints", _plainSerDe.serializeInteger(intsElement));

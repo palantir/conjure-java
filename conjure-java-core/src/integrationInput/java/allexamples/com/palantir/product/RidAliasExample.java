@@ -2,6 +2,7 @@ package allexamples.com.palantir.product;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
+import com.palantir.conjure.java.lib.internal.ConjureAlias;
 import com.palantir.logsafe.Preconditions;
 import com.palantir.ri.ResourceIdentifier;
 import javax.annotation.Nonnull;
@@ -9,13 +10,14 @@ import javax.annotation.Nullable;
 import javax.annotation.processing.Generated;
 
 @Generated("com.palantir.conjure.java.types.AliasGenerator")
-public final class RidAliasExample implements Comparable<RidAliasExample> {
+public final class RidAliasExample implements Comparable<RidAliasExample>, ConjureAlias<ResourceIdentifier> {
     private final ResourceIdentifier value;
 
     private RidAliasExample(@Nonnull ResourceIdentifier value) {
         this.value = Preconditions.checkNotNull(value, "value cannot be null");
     }
 
+    @Override
     @JsonValue
     public ResourceIdentifier get() {
         return value;

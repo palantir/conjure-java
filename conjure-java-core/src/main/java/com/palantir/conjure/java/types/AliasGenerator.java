@@ -23,6 +23,7 @@ import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.google.common.collect.ImmutableList;
 import com.palantir.conjure.java.ConjureAnnotations;
 import com.palantir.conjure.java.Options;
+import com.palantir.conjure.java.lib.internal.ConjureAlias;
 import com.palantir.conjure.java.lib.internal.ConjureCollections;
 import com.palantir.conjure.java.util.Javadoc;
 import com.palantir.conjure.java.util.Packages;
@@ -87,12 +88,7 @@ public final class AliasGenerator {
                 .addModifiers(Modifier.PUBLIC, Modifier.FINAL)
                 .addFields(fields)
                 .addMethod(createConstructor(typeDef.getAlias(), aliasTypeName, options))
-                .addMethod(MethodSpec.methodBuilder("get")
-                        .addModifiers(Modifier.PUBLIC)
-                        .addAnnotation(JsonValue.class)
-                        .returns(aliasTypeName)
-                        .addStatement("return value")
-                        .build())
+                .addMethod(createGetMethod(aliasTypeName))
                 .addMethod(MethodSpec.methodBuilder("toString")
                         .addModifiers(Modifier.PUBLIC)
                         .addAnnotation(Override.class)
@@ -117,6 +113,8 @@ public final class AliasGenerator {
                 .ifPresent(compareTo -> spec.addSuperinterface(
                                 ParameterizedTypeName.get(ClassName.get(Comparable.class), thisClass))
                         .addMethod(compareTo));
+
+        conjureAliasInterface(typeMapper, typeDef.getAlias(), aliasTypeName).ifPresent(spec::addSuperinterface);
 
         Optional<CodeBlock> maybeValueOfFactoryMethod =
                 valueOfFactoryMethod(typeDef.getAlias(), aliasTypeName, typeMapper, options);
@@ -485,6 +483,29 @@ public final class AliasGenerator {
             // Class doesn't exist on the code-gen classpath, or the type doesn't have a valueOf method
             return false;
         }
+    }
+
+    private static MethodSpec createGetMethod(TypeName aliasTypeName) {
+        MethodSpec.Builder builder = MethodSpec.methodBuilder("get").addModifiers(Modifier.PUBLIC);
+        if (implementsConjureAlias(aliasTypeName)) {
+            builder.addAnnotation(Override.class);
+        }
+        return builder.addAnnotation(JsonValue.class)
+                .returns(aliasTypeName)
+                .addStatement("return value")
+                .build();
+    }
+
+    private static Optional<TypeName> conjureAliasInterface(TypeMapper typeMapper, Type type, TypeName aliasTypeName) {
+        if (!implementsConjureAlias(aliasTypeName)) {
+            return Optional.empty();
+        }
+        return Optional.of(ParameterizedTypeName.get(ClassName.get(ConjureAlias.class), typeMapper.getClassName(type)));
+    }
+
+    // Primitive-valued aliases expose e.g. `int get()`, which cannot implement a generic `T get()`.
+    private static boolean implementsConjureAlias(TypeName aliasTypeName) {
+        return !Primitives.isPrimitive(aliasTypeName);
     }
 
     private static MethodSpec createConstructor(Type type, TypeName aliasTypeName, Options options) {

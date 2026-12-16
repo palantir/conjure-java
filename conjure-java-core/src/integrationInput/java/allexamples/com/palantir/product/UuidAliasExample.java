@@ -2,6 +2,7 @@ package allexamples.com.palantir.product;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
+import com.palantir.conjure.java.lib.internal.ConjureAlias;
 import com.palantir.logsafe.Preconditions;
 import java.util.UUID;
 import javax.annotation.Nonnull;
@@ -9,13 +10,14 @@ import javax.annotation.Nullable;
 import javax.annotation.processing.Generated;
 
 @Generated("com.palantir.conjure.java.types.AliasGenerator")
-public final class UuidAliasExample implements Comparable<UuidAliasExample> {
+public final class UuidAliasExample implements Comparable<UuidAliasExample>, ConjureAlias<UUID> {
     private final UUID value;
 
     private UuidAliasExample(@Nonnull UUID value) {
         this.value = Preconditions.checkNotNull(value, "value cannot be null");
     }
 
+    @Override
     @JsonValue
     public UUID get() {
         return value;
