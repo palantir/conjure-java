@@ -76,7 +76,7 @@ com.palantir.dialogue:dialogue-target:6.64.0 (7 constraints: 047932b5)
 
 com.palantir.goethe:goethe:0.32.0 (1 constraints: 3705313b)
 
-com.palantir.human-readable-types:human-readable-types:1.21.0 (1 constraints: 3605303b)
+com.palantir.human-readable-types:human-readable-types:1.22.0 (1 constraints: 3705333b)
 
 com.palantir.javapoet:javapoet:0.24.0 (2 constraints: 2c1161ee)
 
@@ -90,7 +90,7 @@ com.palantir.safe-logging:logger-slf4j:3.22.0 (1 constraints: 320e9150)
 
 com.palantir.safe-logging:logger-spi:3.22.0 (2 constraints: 731e78b0)
 
-com.palantir.safe-logging:preconditions:3.22.0 (31 constraints: d11dc02d)
+com.palantir.safe-logging:preconditions:3.22.0 (31 constraints: d21dec2f)
 
 com.palantir.safe-logging:safe-logging:3.22.0 (28 constraints: acf01633)
 
