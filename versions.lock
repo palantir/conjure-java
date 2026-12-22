@@ -90,13 +90,13 @@ com.palantir.safe-logging:logger-slf4j:3.23.0 (1 constraints: 330e9450)
 
 com.palantir.safe-logging:logger-spi:3.23.0 (2 constraints: 751eaeb0)
 
-com.palantir.safe-logging:preconditions:3.23.0 (31 constraints: d41d8237)
+com.palantir.safe-logging:preconditions:3.23.0 (31 constraints: d51de438)
 
-com.palantir.safe-logging:safe-logging:3.23.0 (28 constraints: b1f0253e)
+com.palantir.safe-logging:safe-logging:3.23.0 (28 constraints: b2f0053f)
 
 com.palantir.safethreadlocalrandom:safe-thread-local-random:0.17.0 (1 constraints: 6a0f1e86)
 
-com.palantir.syntactic-paths:syntactic-paths:0.25.0 (2 constraints: f8132382)
+com.palantir.syntactic-paths:syntactic-paths:0.26.0 (2 constraints: f9135182)
 
 com.palantir.tokens:auth-tokens:4.15.0 (5 constraints: 695436a4)
 
