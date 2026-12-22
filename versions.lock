@@ -74,11 +74,11 @@ com.palantir.dialogue:dialogue-serde:6.64.0 (3 constraints: bf2e08a4)
 
 com.palantir.dialogue:dialogue-target:6.64.0 (7 constraints: 047932b5)
 
-com.palantir.goethe:goethe:0.32.0 (1 constraints: 3705313b)
+com.palantir.goethe:goethe:0.33.0 (1 constraints: 3805343b)
 
 com.palantir.human-readable-types:human-readable-types:1.22.0 (1 constraints: 3705333b)
 
-com.palantir.javapoet:javapoet:0.24.0 (2 constraints: 2c1161ee)
+com.palantir.javapoet:javapoet:0.24.0 (2 constraints: 2d1164ee)
 
 com.palantir.refreshable:refreshable:2.21.0 (3 constraints: 2c347df6)
 
