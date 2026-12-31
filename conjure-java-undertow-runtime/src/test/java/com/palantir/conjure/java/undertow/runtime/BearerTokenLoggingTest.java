@@ -19,6 +19,8 @@ package com.palantir.conjure.java.undertow.runtime;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.palantir.conjure.java.undertow.HttpServerExchanges;
+import com.palantir.conjure.java.undertow.lib.Endpoint;
+import com.palantir.conjure.java.undertow.lib.RequestContext;
 import com.palantir.conjure.java.undertow.lib.UndertowRuntime;
 import io.undertow.server.HttpHandler;
 import io.undertow.server.HttpServerExchange;
@@ -85,6 +87,36 @@ public class BearerTokenLoggingTest {
         MDC.clear();
     }
 
+    private RequestContext requestContext() {
+        return CONTEXT.contexts()
+                .createContext(
+                        exchange,
+                        Endpoint.builder()
+                                .serviceName("Service")
+                                .name("get")
+                                .method(Methods.GET)
+                                .template("/get")
+                                .handler(handler)
+                                .build());
+    }
+
+    @Test
+    public void unverifiedJwtUsesTheCookieOnlyWhenTheHeaderIsAbsent() {
+        RequestContext context = requestContext();
+        assertThat(context.unverifiedJwt("session")).isEmpty();
+        exchange.setRequestCookie(new CookieImpl("session", SESSION_TOKEN));
+        assertThat(context.unverifiedJwt("session").orElseThrow().getUnverifiedSessionId())
+                .contains(SESSION_ID);
+        exchange.getRequestHeaders().put(Headers.AUTHORIZATION, "Bearer " + API_TOKEN);
+        assertThat(context.unverifiedJwt("session").orElseThrow().getUnverifiedTokenId())
+                .contains(TOKEN_ID);
+        exchange.getRequestHeaders().put(Headers.AUTHORIZATION, INVALID_BEARER_TOKEN);
+        assertThat(context.unverifiedJwt("session")).isEmpty();
+
+        assertMdcUnset();
+        assertThat(exchange.getAttachment(Attachments.UNVERIFIED_JWT)).isNull();
+    }
+
     @Test
     public void testMdcIsCleared() throws Exception {
         MDC.put("userId", "foo");
@@ -123,7 +155,9 @@ public class BearerTokenLoggingTest {
         exchange.getRequestHeaders().put(Headers.AUTHORIZATION, "Bearer " + API_TOKEN);
         CONTEXT.auth().header(exchange);
         assertThat(MDC.get("tokenId")).isEqualTo(TOKEN_ID);
-        assertThat(exchange.getAttachment(Attachments.UNVERIFIED_JWT).orElseThrow().getUnverifiedSessionId())
+        assertThat(exchange.getAttachment(Attachments.UNVERIFIED_JWT)
+                        .orElseThrow()
+                        .getUnverifiedSessionId())
                 .isEmpty();
     }
 
