@@ -115,6 +115,19 @@ public class BearerTokenLoggingTest {
     }
 
     @Test
+    public void usesTheCurrentHeaderForEachExtraction() {
+        exchange.getRequestHeaders().put(Headers.AUTHORIZATION, "Bearer " + SESSION_TOKEN);
+        CONTEXT.auth().header(exchange);
+        assertThat(MDC.get("sessionId")).isEqualTo(SESSION_ID);
+
+        exchange.getRequestHeaders().put(Headers.AUTHORIZATION, "Bearer " + API_TOKEN);
+        CONTEXT.auth().header(exchange);
+        assertThat(MDC.get("tokenId")).isEqualTo(TOKEN_ID);
+        assertThat(exchange.getAttachment(Attachments.UNVERIFIED_JWT).orElseThrow().getUnverifiedSessionId())
+                .isEmpty();
+    }
+
+    @Test
     public void testApiToken() throws Exception {
         runTest(API_TOKEN, USER_ID, null, TOKEN_ID);
     }
