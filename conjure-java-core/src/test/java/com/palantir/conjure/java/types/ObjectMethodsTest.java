@@ -16,18 +16,85 @@
 
 package com.palantir.conjure.java.types;
 
+import static com.palantir.logsafe.testing.Assertions.assertThatLoggableExceptionThrownBy;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatComparable;
 
 import allexamples.com.palantir.product.MapExample;
 import allexamples.com.palantir.product.OptionalAlias;
+import allexamples.com.palantir.product.SetExample;
 import allexamples.com.palantir.product.StringExample;
 import com.google.common.collect.ImmutableMap;
+import com.palantir.logsafe.exceptions.SafeNullPointerException;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
+import stagedbuilder.com.palantir.product.MultipleFieldsOnlyFinalStage;
 
 public final class ObjectMethodsTest {
+    @Test
+    void appendingToCopiedSetsPreservesSourceAndOrder() {
+        SetExample source =
+                SetExample.builder().items("b").items("a").doubleItems(1).build();
+        SetExample copy = SetExample.builder()
+                .from(source)
+                .items("c")
+                .addAllItems(List.of("b", "d"))
+                .addAllDoubleItems(List.of(2.0, 1.0))
+                .build();
+
+        assertThat(copy.getItems()).containsExactly("b", "a", "c", "d");
+        assertThat(copy.getDoubleItems()).containsExactly(1.0, 2.0);
+        assertThat(source.getItems()).containsExactly("b", "a");
+        assertThat(source.getDoubleItems()).containsExactly(1.0);
+    }
+
+    @Test
+    void repeatedFromReplacesPriorAdditionsAndStillCopiesCallerInputs() {
+        SetExample source = SetExample.builder().items("a").doubleItems(1).build();
+        SetExample other = SetExample.builder().items("b").doubleItems(2).build();
+        Set<String> replacement = new LinkedHashSet<>(List.of("replacement"));
+        SetExample.Builder builder = SetExample.builder()
+                .from(source)
+                .items("discarded")
+                .from(other)
+                .items(Collections.unmodifiableSet(replacement));
+        replacement.clear();
+        builder.items("added");
+
+        assertThat(builder.build())
+                .isEqualTo(SetExample.builder()
+                        .items("replacement")
+                        .items("added")
+                        .doubleItems(2)
+                        .build());
+        assertThat(other.getItems()).containsExactly("b");
+    }
+
+    @Test
+    void copiedSetsRespectElementNullability() {
+        SetExample source = SetExample.builder().items("a").build();
+        assertThatLoggableExceptionThrownBy(
+                        () -> SetExample.builder().from(source).items((String) null))
+                .isInstanceOf(SafeNullPointerException.class)
+                .hasLogMessage("items cannot be null")
+                .hasNoArgs();
+
+        MultipleFieldsOnlyFinalStage nullable =
+                MultipleFieldsOnlyFinalStage.builder().itemsSet((String) null).build();
+        assertThat(MultipleFieldsOnlyFinalStage.builder()
+                        .from(nullable)
+                        .itemsSet("b")
+                        .build()
+                        .getItemsSet())
+                .containsExactly(null, "b");
+        assertThat(nullable.getItemsSet()).containsExactly((String) null);
+    }
+
     @Test
     void equalsWithMemoizedHashCode() {
         MapExample example = MapExample.builder()
