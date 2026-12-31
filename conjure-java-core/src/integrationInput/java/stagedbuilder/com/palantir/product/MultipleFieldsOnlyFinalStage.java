@@ -16,6 +16,7 @@ import com.palantir.logsafe.exceptions.SafeIllegalArgumentException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -216,7 +217,7 @@ public final class MultipleFieldsOnlyFinalStage {
 
         private Optional<String> optionalItem = Optional.empty();
 
-        private Set<String> itemsSet = ConjureCollections.newSet();
+        private Set<String> itemsSet = Collections.emptySet();
 
         private List<String> itemsOld = ConjureCollections.newList();
 
@@ -226,7 +227,7 @@ public final class MultipleFieldsOnlyFinalStage {
 
         private Optional<String> optionalItemOld = Optional.empty();
 
-        private Set<String> itemsSetOld = ConjureCollections.newSet();
+        private Set<String> itemsSetOld = Collections.emptySet();
 
         private Builder() {}
 
@@ -235,11 +236,11 @@ public final class MultipleFieldsOnlyFinalStage {
             items(other.getItems());
             itemsMap(other.getItemsMap());
             optionalItem(other.getOptionalItem());
-            itemsSet(other.getItemsSet());
+            this.itemsSet = other.getItemsSet();
             itemsOld(other.getItemsOld());
             itemsMapOld(other.getItemsMapOld());
             optionalItemOld(other.getOptionalItemOld());
-            itemsSetOld(other.getItemsSetOld());
+            this.itemsSetOld = other.getItemsSetOld();
             return this;
         }
 
@@ -302,12 +303,18 @@ public final class MultipleFieldsOnlyFinalStage {
 
         public Builder addAllItemsSet(@Nonnull Iterable<String> itemsSet) {
             checkNotBuilt();
+            if (!(this.itemsSet instanceof LinkedHashSet<?>)) {
+                this.itemsSet = new LinkedHashSet<>(this.itemsSet);
+            }
             ConjureCollections.addAll(this.itemsSet, Preconditions.checkNotNull(itemsSet, "itemsSet cannot be null"));
             return this;
         }
 
         public Builder itemsSet(String itemsSet) {
             checkNotBuilt();
+            if (!(this.itemsSet instanceof LinkedHashSet<?>)) {
+                this.itemsSet = new LinkedHashSet<>(this.itemsSet);
+            }
             this.itemsSet.add(itemsSet);
             return this;
         }
@@ -394,6 +401,9 @@ public final class MultipleFieldsOnlyFinalStage {
         @Deprecated
         public Builder addAllItemsSetOld(@Nonnull Iterable<String> itemsSetOld) {
             checkNotBuilt();
+            if (!(this.itemsSetOld instanceof LinkedHashSet<?>)) {
+                this.itemsSetOld = new LinkedHashSet<>(this.itemsSetOld);
+            }
             ConjureCollections.addAll(
                     this.itemsSetOld, Preconditions.checkNotNull(itemsSetOld, "itemsSetOld cannot be null"));
             return this;
@@ -403,6 +413,9 @@ public final class MultipleFieldsOnlyFinalStage {
         @Deprecated
         public Builder itemsSetOld(String itemsSetOld) {
             checkNotBuilt();
+            if (!(this.itemsSetOld instanceof LinkedHashSet<?>)) {
+                this.itemsSetOld = new LinkedHashSet<>(this.itemsSetOld);
+            }
             this.itemsSetOld.add(itemsSetOld);
             return this;
         }

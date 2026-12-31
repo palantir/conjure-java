@@ -15,6 +15,7 @@ import com.palantir.logsafe.exceptions.SafeIllegalArgumentException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -221,7 +222,7 @@ public final class ManyFieldExample {
 
         private List<String> items = ConjureCollections.newNonNullList();
 
-        private Set<String> set = ConjureCollections.newNonNullSet();
+        private Set<String> set = Collections.emptySet();
 
         @JsonSetter(value = "map", nulls = Nulls.SKIP, contentNulls = Nulls.FAIL)
         @JsonDeserialize(using = ConjureJacksonSupport.ContainerDeserializer.class)
@@ -242,7 +243,7 @@ public final class ManyFieldExample {
             doubleValue(other.getDoubleValue());
             optionalItem(other.getOptionalItem());
             items(other.getItems());
-            set(other.getSet());
+            this.set = other.getSet();
             map(other.getMap());
             alias(other.getAlias());
             return this;
@@ -334,6 +335,9 @@ public final class ManyFieldExample {
         /** docs for set field */
         public Builder addAllSet(@Nonnull Iterable<String> set) {
             checkNotBuilt();
+            if (!(this.set instanceof LinkedHashSet<?>)) {
+                this.set = new LinkedHashSet<>(this.set);
+            }
             ConjureCollections.addAllAndCheckNonNull(this.set, Preconditions.checkNotNull(set, "set cannot be null"));
             return this;
         }
@@ -342,6 +346,9 @@ public final class ManyFieldExample {
         public Builder set(String set) {
             checkNotBuilt();
             Preconditions.checkNotNull(set, "set cannot be null");
+            if (!(this.set instanceof LinkedHashSet<?>)) {
+                this.set = new LinkedHashSet<>(this.set);
+            }
             this.set.add(set);
             return this;
         }

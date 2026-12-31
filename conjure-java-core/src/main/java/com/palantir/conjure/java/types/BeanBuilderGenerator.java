@@ -21,7 +21,6 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonSetter;
 import com.fasterxml.jackson.annotation.Nulls;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
-import com.google.common.collect.Collections2;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.Iterators;
 import com.google.common.collect.Lists;
@@ -66,6 +65,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -550,10 +550,15 @@ public final class BeanBuilderGenerator {
     }
 
     private MethodSpec createFromObject(Collection<EnrichedField> enrichedFields, boolean override) {
-        CodeBlock assignmentBlock = CodeBlocks.of(Collections2.transform(
-                enrichedFields,
-                enrichedField -> CodeBlocks.statement(
-                        "$1N(other.$2N())", enrichedField.poetSpec().name(), enrichedField.getterName())));
+        CodeBlock.Builder assignmentBlock = CodeBlock.builder();
+        for (EnrichedField field : enrichedFields) {
+            if (field.conjureDef().getType().accept(TypeVisitor.IS_SET)) {
+                // The generated object already owns an unmodifiable set. A replacement can discard it without copying.
+                assignmentBlock.addStatement("this.$N = other.$N()", field.poetSpec(), field.getterName());
+            } else {
+                assignmentBlock.addStatement("$N(other.$N())", field.poetSpec(), field.getterName());
+            }
+        }
 
         return MethodSpec.methodBuilder("from")
                 .addAnnotations(ConjureAnnotations.override(override))
@@ -561,7 +566,7 @@ public final class BeanBuilderGenerator {
                 .returns(builderClass)
                 .addParameter(objectClass, "other")
                 .addCode(verifyNotBuilt())
-                .addCode(assignmentBlock)
+                .addCode(assignmentBlock.build())
                 .addStatement("return this")
                 .build();
     }
@@ -571,7 +576,9 @@ public final class BeanBuilderGenerator {
         TypeName typeName =
                 ConjureAnnotations.withSafety(typeMapper.getClassName(type), safetyEvaluator.getUsageTimeSafety(field));
         FieldSpec.Builder spec = FieldSpec.builder(typeName, JavaNameSanitizer.sanitize(fieldName), Modifier.PRIVATE);
-        if (type.accept(TypeVisitor.IS_LIST) || type.accept(TypeVisitor.IS_SET)) {
+        if (type.accept(TypeVisitor.IS_SET)) {
+            spec.initializer("$T.emptySet()", Collections.class);
+        } else if (type.accept(TypeVisitor.IS_LIST)) {
             CollectionType collectionType = getCollectionType(type);
             if (collectionType.useNonNullFactory()) {
                 spec.initializer(
@@ -697,6 +704,18 @@ public final class BeanBuilderGenerator {
         return annotationBuilder.build();
     }
 
+    private static CodeBlock ensureMutableSet(EnrichedField field) {
+        if (!field.conjureDef().getType().accept(TypeVisitor.IS_SET)) {
+            return CodeBlock.of("");
+        }
+        // Only the builder's own copies are LinkedHashSets. Both empty and inherited sets are read-only.
+        return CodeBlock.builder()
+                .beginControlFlow("if (!(this.$N instanceof $T<?>))", field.poetSpec(), LinkedHashSet.class)
+                .addStatement("this.$1N = new $2T<>(this.$1N)", field.poetSpec(), LinkedHashSet.class)
+                .endControlFlow()
+                .build();
+    }
+
     private MethodSpec createCollectionSetter(String prefix, EnrichedField enriched, boolean override) {
         FieldDefinition definition = enriched.conjureDef();
         Type type = definition.getType();
@@ -705,6 +724,7 @@ public final class BeanBuilderGenerator {
                         prefix, enriched, typeMapper, builderClass, safetyEvaluator)
                 .addAnnotations(ConjureAnnotations.override(override))
                 .addCode(verifyNotBuilt())
+                .addCode(ensureMutableSet(enriched))
                 .addCode(typeAwareAssignment(enriched, type, shouldClearFirst))
                 .addStatement("return this")
                 .build();
@@ -929,7 +949,8 @@ public final class BeanBuilderGenerator {
                     field.name(), enriched.fieldName().get() + " cannot be null"));
         }
 
-        return builder.addStatement("this.$1N.add($1N)", field.name())
+        return builder.addCode(ensureMutableSet(enriched))
+                .addStatement("this.$1N.add($1N)", field.name())
                 .addStatement("return this")
                 .build();
     }

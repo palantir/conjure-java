@@ -12,6 +12,7 @@ import com.palantir.logsafe.SafeArg;
 import com.palantir.logsafe.exceptions.SafeIllegalArgumentException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import javax.annotation.Nonnull;
@@ -109,16 +110,16 @@ public final class SetExample {
     public static final class Builder {
         boolean _buildInvoked;
 
-        private Set<String> items = ConjureCollections.newNonNullSet();
+        private Set<String> items = Collections.emptySet();
 
-        private Set<Double> doubleItems = ConjureCollections.newNonNullSet();
+        private Set<Double> doubleItems = Collections.emptySet();
 
         private Builder() {}
 
         public Builder from(SetExample other) {
             checkNotBuilt();
-            items(other.getItems());
-            doubleItems(other.getDoubleItems());
+            this.items = other.getItems();
+            this.doubleItems = other.getDoubleItems();
             return this;
         }
 
@@ -131,6 +132,9 @@ public final class SetExample {
 
         public Builder addAllItems(@Nonnull Iterable<String> items) {
             checkNotBuilt();
+            if (!(this.items instanceof LinkedHashSet<?>)) {
+                this.items = new LinkedHashSet<>(this.items);
+            }
             ConjureCollections.addAllAndCheckNonNull(
                     this.items, Preconditions.checkNotNull(items, "items cannot be null"));
             return this;
@@ -139,6 +143,9 @@ public final class SetExample {
         public Builder items(String items) {
             checkNotBuilt();
             Preconditions.checkNotNull(items, "items cannot be null");
+            if (!(this.items instanceof LinkedHashSet<?>)) {
+                this.items = new LinkedHashSet<>(this.items);
+            }
             this.items.add(items);
             return this;
         }
@@ -153,6 +160,9 @@ public final class SetExample {
 
         public Builder addAllDoubleItems(@Nonnull Iterable<Double> doubleItems) {
             checkNotBuilt();
+            if (!(this.doubleItems instanceof LinkedHashSet<?>)) {
+                this.doubleItems = new LinkedHashSet<>(this.doubleItems);
+            }
             ConjureCollections.addAllAndCheckNonNull(
                     this.doubleItems, Preconditions.checkNotNull(doubleItems, "doubleItems cannot be null"));
             return this;
@@ -161,6 +171,9 @@ public final class SetExample {
         public Builder doubleItems(double doubleItems) {
             checkNotBuilt();
             Preconditions.checkNotNull(doubleItems, "doubleItems cannot be null");
+            if (!(this.doubleItems instanceof LinkedHashSet<?>)) {
+                this.doubleItems = new LinkedHashSet<>(this.doubleItems);
+            }
             this.doubleItems.add(doubleItems);
             return this;
         }
