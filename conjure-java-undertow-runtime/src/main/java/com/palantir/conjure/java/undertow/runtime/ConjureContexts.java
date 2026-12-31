@@ -26,9 +26,11 @@ import com.palantir.logsafe.Arg;
 import com.palantir.logsafe.exceptions.SafeIllegalArgumentException;
 import com.palantir.logsafe.logger.SafeLogger;
 import com.palantir.logsafe.logger.SafeLoggerFactory;
+import com.palantir.tokens.auth.UnverifiedJsonWebToken;
 import io.undertow.server.HttpServerExchange;
 import io.undertow.server.handlers.Cookie;
 import io.undertow.util.HeaderValues;
+import io.undertow.util.Headers;
 import java.net.SocketAddress;
 import java.security.cert.Certificate;
 import java.util.Collections;
@@ -95,6 +97,15 @@ final class ConjureContexts implements Contexts {
                 return Optional.empty();
             }
             return Optional.of(cookie.getValue());
+        }
+
+        @Override
+        public Optional<UnverifiedJsonWebToken> unverifiedJwt(String fallbackCookieName) {
+            String header = exchange.getRequestHeaders().getFirst(Headers.AUTHORIZATION);
+            if (header != null) {
+                return RequestJwt.parse(exchange, null, header);
+            }
+            return cookie(fallbackCookieName).flatMap(value -> RequestJwt.parse(exchange, fallbackCookieName, value));
         }
 
         @Override

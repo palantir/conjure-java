@@ -16,18 +16,22 @@
 
 package com.palantir.conjure.java.undertow.runtime;
 
+import static com.palantir.conjure.java.api.testing.Assertions.assertThatServiceExceptionThrownBy;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.palantir.conjure.java.api.errors.ErrorType;
 import com.palantir.conjure.java.undertow.HttpServerExchanges;
 import com.palantir.conjure.java.undertow.lib.Endpoint;
 import com.palantir.conjure.java.undertow.lib.RequestContext;
 import com.palantir.conjure.java.undertow.lib.UndertowRuntime;
+import com.palantir.tokens.auth.UnverifiedJsonWebToken;
 import io.undertow.server.HttpHandler;
 import io.undertow.server.HttpServerExchange;
 import io.undertow.server.handlers.CookieImpl;
 import io.undertow.util.Headers;
 import io.undertow.util.Methods;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.annotation.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -118,6 +122,85 @@ public class BearerTokenLoggingTest {
     }
 
     @Test
+    public void reusesMetadataButInvokesTheHandlerForEveryExtraction() {
+        exchange.getRequestHeaders().put(Headers.AUTHORIZATION, "Bearer " + SESSION_TOKEN);
+        UnverifiedJsonWebToken metadata =
+                requestContext().unverifiedJwt("session").orElseThrow();
+        assertThat(requestContext().unverifiedJwt("other").orElseThrow()).isSameAs(metadata);
+        AtomicInteger calls = new AtomicInteger();
+        UndertowRuntime runtime = ConjureUndertowRuntime.builder()
+                .jsonWebTokenHandler((request, token) -> {
+                    assertThat(request).isSameAs(exchange);
+                    assertThat(token.orElseThrow()).isSameAs(metadata);
+                    assertThat(MDC.get("sessionId")).isEqualTo(SESSION_ID);
+                    calls.incrementAndGet();
+                })
+                .build();
+
+        runtime.auth().header(exchange);
+        MDC.clear();
+        runtime.auth().header(exchange);
+        assertThat(calls.get()).isEqualTo(2);
+        assertThat(exchange.getAttachment(Attachments.UNVERIFIED_JWT).orElseThrow())
+                .isSameAs(metadata);
+    }
+
+    @Test
+    public void keepsMetadataLocalToTheExchange() {
+        exchange.getRequestHeaders().put(Headers.AUTHORIZATION, SESSION_TOKEN);
+        UnverifiedJsonWebToken metadata =
+                requestContext().unverifiedJwt("session").orElseThrow();
+        exchange = HttpServerExchanges.createStub();
+        exchange.getRequestHeaders().put(Headers.AUTHORIZATION, SESSION_TOKEN);
+        assertThat(requestContext().unverifiedJwt("session").orElseThrow()).isNotSameAs(metadata);
+    }
+
+    @Test
+    public void reusesOnlyTheMatchingCookie() {
+        CookieImpl session = new CookieImpl("session", SESSION_TOKEN);
+        exchange.setRequestCookie(session);
+        exchange.setRequestCookie(new CookieImpl("other", SESSION_TOKEN));
+        UnverifiedJsonWebToken metadata =
+                requestContext().unverifiedJwt("session").orElseThrow();
+        CONTEXT.auth().cookie(exchange, "session");
+        assertThat(exchange.getAttachment(Attachments.UNVERIFIED_JWT).orElseThrow())
+                .isSameAs(metadata);
+
+        CONTEXT.auth().cookie(exchange, "other");
+        assertThat(exchange.getAttachment(Attachments.UNVERIFIED_JWT).orElseThrow())
+                .isNotSameAs(metadata);
+        exchange.getRequestHeaders().put(Headers.AUTHORIZATION, SESSION_TOKEN);
+        CONTEXT.auth().header(exchange);
+        assertThat(exchange.getAttachment(Attachments.UNVERIFIED_JWT).orElseThrow())
+                .isNotSameAs(metadata);
+
+        session.setValue(API_TOKEN);
+        CONTEXT.auth().cookie(exchange, "session");
+        assertThat(exchange.getAttachment(Attachments.UNVERIFIED_JWT)
+                        .orElseThrow()
+                        .getUnverifiedTokenId())
+                .contains(TOKEN_ID);
+        session.setValue("");
+        assertThatServiceExceptionThrownBy(() -> CONTEXT.auth().cookie(exchange, "session"))
+                .hasType(ErrorType.create(ErrorType.Code.UNAUTHORIZED, "Conjure:MalformedCredentials"));
+    }
+
+    @Test
+    public void metadataDoesNotBypassCredentialChecks() {
+        exchange.getRequestHeaders().add(Headers.AUTHORIZATION, SESSION_TOKEN).add(Headers.AUTHORIZATION, API_TOKEN);
+        assertThat(requestContext().unverifiedJwt("session")).isPresent();
+        assertThatServiceExceptionThrownBy(() -> CONTEXT.auth().header(exchange))
+                .hasType(ErrorType.create(ErrorType.Code.UNAUTHORIZED, "Conjure:MalformedCredentials"));
+
+        exchange.getRequestHeaders().put(Headers.AUTHORIZATION, "");
+        assertThat(requestContext().unverifiedJwt("session")).isEmpty();
+        assertThatServiceExceptionThrownBy(() -> CONTEXT.auth().header(exchange))
+                .hasType(ErrorType.create(ErrorType.Code.UNAUTHORIZED, "Conjure:MalformedCredentials"));
+        assertMdcUnset();
+        assertThat(exchange.getAttachment(Attachments.UNVERIFIED_JWT)).isNull();
+    }
+
+    @Test
     public void testMdcIsCleared() throws Exception {
         MDC.put("userId", "foo");
         MDC.put("sessionId", "foo");
@@ -149,6 +232,7 @@ public class BearerTokenLoggingTest {
     @Test
     public void usesTheCurrentHeaderForEachExtraction() {
         exchange.getRequestHeaders().put(Headers.AUTHORIZATION, "Bearer " + SESSION_TOKEN);
+        assertThat(requestContext().unverifiedJwt("session")).isPresent();
         CONTEXT.auth().header(exchange);
         assertThat(MDC.get("sessionId")).isEqualTo(SESSION_ID);
 
