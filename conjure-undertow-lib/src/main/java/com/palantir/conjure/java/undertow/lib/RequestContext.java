@@ -20,6 +20,8 @@ import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ListMultimap;
 import com.palantir.logsafe.Arg;
 import com.palantir.logsafe.Unsafe;
+import com.palantir.tokens.auth.UnverifiedJsonWebToken;
+import io.undertow.util.Headers;
 import java.net.SocketAddress;
 import java.security.cert.Certificate;
 import java.util.List;
@@ -56,6 +58,16 @@ public interface RequestContext {
      * An {@link Optional#empty()} is returned if no such cookie exists.
      */
     Optional<String> cookie(String cookieName);
+
+    /**
+     * Parses the first Authorization header for observability, falling back to the named cookie only if
+     * the header is absent. The result is unverified and must never be used for authentication or authorization.
+     */
+    default Optional<UnverifiedJsonWebToken> unverifiedJwt(String fallbackCookieName) {
+        return firstHeader(Headers.AUTHORIZATION_STRING)
+                .or(() -> cookie(fallbackCookieName))
+                .flatMap(UnverifiedJsonWebToken::tryParse);
+    }
 
     /**
      * Returns all query parameters associated with the current request.

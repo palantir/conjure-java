@@ -70,8 +70,15 @@ final class ConjureAuthorizationExtractor implements AuthorizationExtractor {
      */
     @Override
     public AuthHeader header(HttpServerExchange exchange) {
-        AuthHeader authHeader = parseAuthHeader(exchange);
-        return setState(exchange, authHeader);
+        String value = authorizationHeader(exchange);
+        AuthHeader authHeader;
+        try {
+            authHeader = AuthHeader.valueOf(value);
+        } catch (RuntimeException e) {
+            throw new ServiceException(MALFORMED_CREDENTIAL_ERROR_TYPE, e);
+        }
+        setRequestToken(exchange, RequestJwt.forLogging(exchange, null, value, authHeader.getBearerToken()));
+        return authHeader;
     }
 
     /**
@@ -96,7 +103,8 @@ final class ConjureAuthorizationExtractor implements AuthorizationExtractor {
         } catch (RuntimeException e) {
             throw new ServiceException(MALFORMED_CREDENTIAL_ERROR_TYPE, e);
         }
-        return setState(exchange, token);
+        setRequestToken(exchange, RequestJwt.forLogging(exchange, cookieName, token.getToken(), token));
+        return token;
     }
 
     @Override
@@ -115,23 +123,7 @@ final class ConjureAuthorizationExtractor implements AuthorizationExtractor {
         jsonWebTokenHandler.handle(exchange, parsedJwt);
     }
 
-    /**
-     * Attempts to extract a {@link UnverifiedJsonWebToken JSON Web Token} from the {@link BearerToken} value, and
-     * populates the SLF4J {@link MDC} with user id, session id, and token id extracted from the JWT. This is
-     * best-effort and does not throw an exception in case any of these steps fail.
-     */
-    private BearerToken setState(HttpServerExchange exchange, BearerToken token) {
-        Optional<UnverifiedJsonWebToken> parsedJwt = UnverifiedJsonWebToken.tryParse(token.getToken());
-        setRequestToken(exchange, parsedJwt);
-        return token;
-    }
-
-    private AuthHeader setState(HttpServerExchange exchange, AuthHeader authHeader) {
-        setState(exchange, authHeader.getBearerToken());
-        return authHeader;
-    }
-
-    private static AuthHeader parseAuthHeader(HttpServerExchange exchange) {
+    private static String authorizationHeader(HttpServerExchange exchange) {
         HeaderValues authorization = exchange.getRequestHeaders().get(Headers.AUTHORIZATION);
         // Do not use Iterables.getOnlyElement because it includes values in the exception message.
         // We do not want credential material logged to disk, even if it's marked unsafe.
@@ -141,10 +133,6 @@ final class ConjureAuthorizationExtractor implements AuthorizationExtractor {
         if (authorization.size() != 1) {
             throw new ServiceException(MALFORMED_CREDENTIAL_ERROR_TYPE);
         }
-        try {
-            return AuthHeader.valueOf(authorization.get(0));
-        } catch (RuntimeException e) {
-            throw new ServiceException(MALFORMED_CREDENTIAL_ERROR_TYPE, e);
-        }
+        return authorization.get(0);
     }
 }
