@@ -14,6 +14,7 @@ import com.palantir.logsafe.SafeArg;
 import com.palantir.logsafe.exceptions.SafeIllegalArgumentException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -151,7 +152,7 @@ public final class SafeExternalLongExample {
 
         private List<@Safe Long> safeExternalLongList = ConjureCollections.newNonNullList();
 
-        private Set<@Safe Long> safeExternalLongSet = ConjureCollections.newNonNullSet();
+        private Set<@Safe Long> safeExternalLongSet = Collections.emptySet();
 
         private boolean _safeExternalLongValueInitialized = false;
 
@@ -162,7 +163,7 @@ public final class SafeExternalLongExample {
             safeExternalLongValue(other.getSafeExternalLongValue());
             optionalSafeExternalLong(other.getOptionalSafeExternalLong());
             safeExternalLongList(other.getSafeExternalLongList());
-            safeExternalLongSet(other.getSafeExternalLongSet());
+            this.safeExternalLongSet = other.getSafeExternalLongSet();
             return this;
         }
 
@@ -223,6 +224,9 @@ public final class SafeExternalLongExample {
 
         public Builder addAllSafeExternalLongSet(@Nonnull Iterable<? extends @Safe Long> safeExternalLongSet) {
             checkNotBuilt();
+            if (!(this.safeExternalLongSet instanceof LinkedHashSet<?>)) {
+                this.safeExternalLongSet = new LinkedHashSet<>(this.safeExternalLongSet);
+            }
             ConjureCollections.addAllAndCheckNonNull(
                     this.safeExternalLongSet,
                     Preconditions.checkNotNull(safeExternalLongSet, "safeExternalLongSet cannot be null"));
@@ -232,6 +236,9 @@ public final class SafeExternalLongExample {
         public Builder safeExternalLongSet(@Safe long safeExternalLongSet) {
             checkNotBuilt();
             Preconditions.checkNotNull(safeExternalLongSet, "safeExternalLongSet cannot be null");
+            if (!(this.safeExternalLongSet instanceof LinkedHashSet<?>)) {
+                this.safeExternalLongSet = new LinkedHashSet<>(this.safeExternalLongSet);
+            }
             this.safeExternalLongSet.add(safeExternalLongSet);
             return this;
         }

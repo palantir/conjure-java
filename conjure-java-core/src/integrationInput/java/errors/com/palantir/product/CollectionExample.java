@@ -15,6 +15,7 @@ import com.palantir.logsafe.exceptions.SafeIllegalArgumentException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -133,7 +134,7 @@ public final class CollectionExample {
 
         private List<String> stringList = ConjureCollections.newList();
 
-        private Set<String> stringSet = ConjureCollections.newSet();
+        private Set<String> stringSet = Collections.emptySet();
 
         @JsonSetter(value = "stringMap", nulls = Nulls.SKIP)
         @JsonDeserialize(using = ConjureJacksonSupport.ContainerDeserializer.class)
@@ -144,7 +145,7 @@ public final class CollectionExample {
         public Builder from(CollectionExample other) {
             checkNotBuilt();
             stringList(other.getStringList());
-            stringSet(other.getStringSet());
+            this.stringSet = other.getStringSet();
             stringMap(other.getStringMap());
             return this;
         }
@@ -180,6 +181,9 @@ public final class CollectionExample {
 
         public Builder addAllStringSet(@Nonnull Iterable<String> stringSet) {
             checkNotBuilt();
+            if (!(this.stringSet instanceof LinkedHashSet<?>)) {
+                this.stringSet = new LinkedHashSet<>(this.stringSet);
+            }
             ConjureCollections.addAll(
                     this.stringSet, Preconditions.checkNotNull(stringSet, "stringSet cannot be null"));
             return this;
@@ -187,6 +191,9 @@ public final class CollectionExample {
 
         public Builder stringSet(String stringSet) {
             checkNotBuilt();
+            if (!(this.stringSet instanceof LinkedHashSet<?>)) {
+                this.stringSet = new LinkedHashSet<>(this.stringSet);
+            }
             this.stringSet.add(stringSet);
             return this;
         }

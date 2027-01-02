@@ -16,6 +16,7 @@ import com.palantir.logsafe.exceptions.SafeIllegalArgumentException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -197,7 +198,7 @@ public final class CollectionsTestObject {
 
         private Optional<String> optionalItem = Optional.empty();
 
-        private Set<String> itemsSet = ConjureCollections.newSet();
+        private Set<String> itemsSet = Collections.emptySet();
 
         private CollectionsTestAliasList alist = CollectionsTestAliasList.empty();
 
@@ -212,7 +213,7 @@ public final class CollectionsTestObject {
             items(other.getItems());
             itemsMap(other.getItemsMap());
             optionalItem(other.getOptionalItem());
-            itemsSet(other.getItemsSet());
+            this.itemsSet = other.getItemsSet();
             alist(other.getAlist());
             aset(other.getAset());
             amap(other.getAmap());
@@ -278,12 +279,18 @@ public final class CollectionsTestObject {
 
         public Builder addAllItemsSet(@Nonnull Iterable<String> itemsSet) {
             checkNotBuilt();
+            if (!(this.itemsSet instanceof LinkedHashSet<?>)) {
+                this.itemsSet = new LinkedHashSet<>(this.itemsSet);
+            }
             ConjureCollections.addAll(this.itemsSet, Preconditions.checkNotNull(itemsSet, "itemsSet cannot be null"));
             return this;
         }
 
         public Builder itemsSet(String itemsSet) {
             checkNotBuilt();
+            if (!(this.itemsSet instanceof LinkedHashSet<?>)) {
+                this.itemsSet = new LinkedHashSet<>(this.itemsSet);
+            }
             this.itemsSet.add(itemsSet);
             return this;
         }

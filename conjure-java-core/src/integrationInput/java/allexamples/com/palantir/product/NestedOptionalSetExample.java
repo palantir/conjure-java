@@ -12,6 +12,7 @@ import com.palantir.logsafe.SafeArg;
 import com.palantir.logsafe.exceptions.SafeIllegalArgumentException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -99,13 +100,13 @@ public final class NestedOptionalSetExample {
     public static final class Builder {
         boolean _buildInvoked;
 
-        private Set<Set<Optional<String>>> set = ConjureCollections.newNonNullSet();
+        private Set<Set<Optional<String>>> set = Collections.emptySet();
 
         private Builder() {}
 
         public Builder from(NestedOptionalSetExample other) {
             checkNotBuilt();
-            set(other.getSet());
+            this.set = other.getSet();
             return this;
         }
 
@@ -118,6 +119,9 @@ public final class NestedOptionalSetExample {
 
         public Builder addAllSet(@Nonnull Iterable<? extends Set<Optional<String>>> set) {
             checkNotBuilt();
+            if (!(this.set instanceof LinkedHashSet<?>)) {
+                this.set = new LinkedHashSet<>(this.set);
+            }
             ConjureCollections.addAllAndCheckNonNull(this.set, Preconditions.checkNotNull(set, "set cannot be null"));
             return this;
         }
@@ -125,6 +129,9 @@ public final class NestedOptionalSetExample {
         public Builder set(Set<Optional<String>> set) {
             checkNotBuilt();
             Preconditions.checkNotNull(set, "set cannot be null");
+            if (!(this.set instanceof LinkedHashSet<?>)) {
+                this.set = new LinkedHashSet<>(this.set);
+            }
             this.set.add(set);
             return this;
         }

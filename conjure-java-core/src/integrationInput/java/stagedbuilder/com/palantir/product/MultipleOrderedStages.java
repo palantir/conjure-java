@@ -19,6 +19,7 @@ import com.palantir.ri.ResourceIdentifier;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -247,7 +248,7 @@ public final class MultipleOrderedStages {
 
         private String item;
 
-        private Set<SafeLong> items = ConjureCollections.newSet();
+        private Set<SafeLong> items = Collections.emptySet();
 
         @JsonSetter(value = "mappedRids", nulls = Nulls.SKIP)
         @JsonDeserialize(using = ConjureJacksonSupport.ContainerDeserializer.class)
@@ -262,7 +263,7 @@ public final class MultipleOrderedStages {
             checkNotBuilt();
             token(other.getToken());
             item(other.getItem());
-            items(other.getItems());
+            this.items = other.getItems();
             mappedRids(other.getMappedRids());
             optionalItem(other.getOptionalItem());
             return this;
@@ -295,6 +296,9 @@ public final class MultipleOrderedStages {
         @Override
         public Builder addAllItems(@Nonnull Iterable<SafeLong> items) {
             checkNotBuilt();
+            if (!(this.items instanceof LinkedHashSet<?>)) {
+                this.items = new LinkedHashSet<>(this.items);
+            }
             ConjureCollections.addAll(this.items, Preconditions.checkNotNull(items, "items cannot be null"));
             return this;
         }
@@ -302,6 +306,9 @@ public final class MultipleOrderedStages {
         @Override
         public Builder items(SafeLong items) {
             checkNotBuilt();
+            if (!(this.items instanceof LinkedHashSet<?>)) {
+                this.items = new LinkedHashSet<>(this.items);
+            }
             this.items.add(items);
             return this;
         }
